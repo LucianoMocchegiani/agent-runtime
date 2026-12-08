@@ -18,6 +18,8 @@ Los proveedores se configuran desde Administración → Provider. `models.chat` 
 
 En OpenAI, `baseUrl` está al nivel del proveedor y se comparte entre el SDK de chat y las llamadas Realtime del backend. También determina el endpoint Realtime al que se conecta el navegador; un proxy personalizado debe ser compatible con ambas APIs.
 
+DeepSeek se declara con el nombre `deepseek` y usa `baseUrl` a nivel de proveedor (por defecto `https://api.deepseek.com`) contra su API compatible con Chat Completions. Admite `models.chat` con IDs como `deepseek-chat` o `deepseek-reasoner`; no ofrece embeddings ni Realtime, así que el modelo se selecciona en el perfil como `deepseek/deepseek-chat`.
+
 ```json
 {
   "providers": {

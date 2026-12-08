@@ -161,3 +161,19 @@ test('rechaza reservas de salida menores al máximo de respuesta', () => {
   value.reserveOutputTokens = 1;
   assert.throws(() => validateRuntimeSettings(value), /reserveOutputTokens must be greater than or equal/);
 });
+
+test('admite DeepSeek con baseUrl predeterminada o propia y la rechaza en OpenRouter', () => {
+  const defaults = validSettings();
+  defaults.ai.providers.deepseek = { apiKey: 'secret', models: { chat: ['deepseek-chat', ' deepseek-reasoner '] } };
+  const normalized = validateRuntimeSettings(defaults);
+  assert.equal(normalized.ai.providers.deepseek?.baseUrl, 'https://api.deepseek.com');
+  assert.deepEqual(normalized.ai.providers.deepseek?.models, { chat: ['deepseek-chat', 'deepseek-reasoner'] });
+
+  const custom = validSettings();
+  custom.ai.providers.deepseek = { apiKey: 'secret', baseUrl: 'https://proxy.example.test/v1/', models: { chat: ['deepseek-chat'] } };
+  assert.equal(validateRuntimeSettings(custom).ai.providers.deepseek?.baseUrl, 'https://proxy.example.test/v1');
+
+  const openrouter = validSettings();
+  openrouter.ai.providers.openrouter = { apiKey: 'secret', baseUrl: 'https://openrouter.ai/api/v1', models: { chat: ['x'] } };
+  assert.throws(() => validateRuntimeSettings(openrouter), /baseUrl is currently configurable only for OpenAI and DeepSeek/);
+});

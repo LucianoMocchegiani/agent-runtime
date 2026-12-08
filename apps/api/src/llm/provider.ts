@@ -1,16 +1,18 @@
 import type { LanguageModel } from 'ai';
 import { AI_PROVIDERS, config, splitModelId, type AiProvider } from '../config.js';
-import { openaiChatModel } from './openai.js';
+import { chatCompletionsModel, openaiChatModel } from './openai.js';
 import { openrouterChatModel } from './openrouter.js';
 
 const factories: Record<AiProvider, (apiKey: string, model: string, baseUrl?: string) => LanguageModel> = {
   openrouter: openrouterChatModel,
   openai: openaiChatModel,
+  deepseek: chatCompletionsModel,
 };
 
 const providerLabels: Record<AiProvider, string> = {
   openrouter: 'OpenRouter',
   openai: 'OpenAI',
+  deepseek: 'DeepSeek',
 };
 
 /** Metadatos públicos de un modelo habilitado en el runtime. */

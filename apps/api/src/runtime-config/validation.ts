@@ -2,7 +2,11 @@ import type { RuntimeSettings } from './contracts.js';
 import { validateAuthSettings } from '../auth/settings.js';
 import { RUNTIME_CONFIG_POSITIVE_INTEGER_FIELDS, RUNTIME_CONFIG_PROVIDER_NAMES } from './constants.js';
 
-const OPENAI_BASE_URL = 'https://api.openai.com/v1';
+/** URL base predeterminada de los proveedores que la configuran a nivel de proveedor. */
+const PROVIDER_BASE_URLS: Record<string, string> = {
+  openai: 'https://api.openai.com/v1',
+  deepseek: 'https://api.deepseek.com',
+};
 
 function normalizeCatalog(items: unknown, field: string, provider: string, allowEmpty = false): string[] {
   if (!Array.isArray(items) || (!allowEmpty && items.length === 0) || items.some((item) => typeof item !== 'string' || !item.trim())) {
@@ -37,14 +41,19 @@ function normalizeProvider(name: string, provider: any): void {
   }
   provider.models = normalizedModels;
 
-  if (name === 'openai') {
-    const rawBaseUrl = provider.baseUrl ?? OPENAI_BASE_URL;
+  const defaultBaseUrl = PROVIDER_BASE_URLS[name];
+  if (defaultBaseUrl === undefined) {
+    if (provider.baseUrl !== undefined) throw new Error('baseUrl is currently configurable only for OpenAI and DeepSeek');
+  } else {
+    const rawBaseUrl = provider.baseUrl ?? defaultBaseUrl;
     if (typeof rawBaseUrl !== 'string' || !rawBaseUrl.trim()) throw new Error('Invalid baseUrl for ' + name);
     const baseUrl = rawBaseUrl.trim();
     const parsedUrl = new URL(baseUrl);
     if (!['http:', 'https:'].includes(parsedUrl.protocol) || parsedUrl.username || parsedUrl.password) throw new Error('Invalid baseUrl for ' + name);
     provider.baseUrl = baseUrl.replace(/\/+$/, '');
+  }
 
+  if (name === 'openai') {
     const realtime = provider.realtime;
     if (realtime !== undefined) {
       if (!realtime || typeof realtime !== 'object' || Array.isArray(realtime)) throw new Error('Invalid realtime configuration for ' + name);
@@ -54,9 +63,6 @@ function normalizeProvider(name: string, provider: any): void {
     } else if (normalizedModels.realtime?.length) {
       throw new Error('realtime.voices is required when models.realtime is configured');
     }
-  } else {
-    if (provider.baseUrl !== undefined) throw new Error('baseUrl is currently configurable only for OpenAI');
-    if (provider.realtime !== undefined) throw new Error('Realtime configuration is currently supported only for OpenAI');
   }
 }
 
@@ -105,9 +111,9 @@ export function validateRuntimeSettings(value: unknown): RuntimeSettings {
     // Migrate the previous standalone embedding credentials only when they exactly match a configured provider.
     const legacy = v.embeddingConfig;
     const legacyUrl = legacy.baseUrl.trim().replace(/\/+$/, '');
-    const matchingProvider = Object.entries(v.ai.providers).find(([name, provider]: [string, any]) =>
+    const matchingProvider = Object.entries(v.ai.providers).find(([, provider]: [string, any]) =>
       provider.apiKey === legacy.apiKey.trim()
-      && (provider.baseUrl ?? (name === 'openrouter' ? 'https://openrouter.ai/api/v1' : OPENAI_BASE_URL)) === legacyUrl,
+      && (provider.baseUrl ?? 'https://openrouter.ai/api/v1') === legacyUrl,
     );
     if (!matchingProvider) throw new Error('Legacy embedding credentials do not match a configured provider; move the key and endpoint to Provider before selecting its embedding model');
     const [providerName, provider] = matchingProvider as [string, any];
