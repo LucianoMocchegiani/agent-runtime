@@ -29,7 +29,7 @@ export const DEFAULT_PROFILE_PREFERENCE_ID = 'default';
 export const RUNTIME_CONFIG_SECRET_MASK = '********';
 
 /** Proveedores admitidos por el formato de configuración persistida. */
-export const RUNTIME_CONFIG_PROVIDER_NAMES = ['openai', 'openrouter'] as const;
+export const RUNTIME_CONFIG_PROVIDER_NAMES = ['openai', 'openrouter', 'deepseek'] as const;
 
 /** Campos que forman parte del contrato configurable de chat en un perfil. */
 export const AGENT_PROFILE_CHAT_CONFIG_FIELDS = [

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Proveedores de modelos cuyo soporte está integrado en esta aplicación. */
-export const AI_PROVIDERS = ['openrouter', 'openai'] as const;
+export const AI_PROVIDERS = ['openrouter', 'openai', 'deepseek'] as const;
 
 /** Identificador de un proveedor de modelos soportado. */
 export type AiProvider = (typeof AI_PROVIDERS)[number];

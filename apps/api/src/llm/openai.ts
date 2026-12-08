@@ -6,3 +6,9 @@ export function openaiChatModel(apiKey: string, model: string, baseUrl?: string)
   const openai = createOpenAI({ apiKey, ...(baseUrl ? { baseURL: baseUrl } : {}) });
   return openai(model);
 }
+
+/** Modelo contra endpoints compatibles con Chat Completions (DeepSeek no expone la Responses API). */
+export function chatCompletionsModel(apiKey: string, model: string, baseUrl?: string): LanguageModel {
+  const openai = createOpenAI({ apiKey, ...(baseUrl ? { baseURL: baseUrl } : {}) });
+  return openai.chat(model);
+}

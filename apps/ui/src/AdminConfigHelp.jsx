@@ -38,12 +38,13 @@ const guides = {
     ],
   },
   Providers: {
-    intro: 'Configurá las credenciales y los catálogos de modelos disponibles. Los modelos de chat se seleccionan en perfiles; Embeddings declara modelos disponibles y su pestaña elige uno. Se admiten openai y openrouter; los secretos se enmascaran: dejá ******** sin modificar para conservar la clave guardada.',
+    intro: 'Configurá las credenciales y los catálogos de modelos disponibles. Los modelos de chat se seleccionan en perfiles; Embeddings declara modelos disponibles y su pestaña elige uno. Se admiten openai, openrouter y deepseek; los secretos se enmascaran: dejá ******** sin modificar para conservar la clave guardada.',
     fields: [
       ['ai.providers.<proveedor>.apiKey', 'Clave privada. Creala en OpenAI: https://platform.openai.com/api-keys o OpenRouter: https://openrouter.ai/keys. La cuenta debe tener acceso/crédito. No la compartas ni la pegues en documentación pública.'],
       ['ai.providers.<proveedor>.models.chat', 'IDs de modelos de chat que se ofrecen en el selector. Consultá https://platform.openai.com/docs/models o https://openrouter.ai/models. OpenAI usa ID sin prefijo; OpenRouter usa el slug completo, por ejemplo openai/gpt-4.1-mini.'],
       ['ai.providers.<proveedor>.models.embeddings', 'IDs de modelos de embeddings ofrecidos por este proveedor. La pestaña Embedding elige el modelo usando el ID completo proveedor/modelo; el proveedor aporta la clave y la URL base. Los vectores deben tener exactamente 1536 dimensiones.'],
       ['ai.providers.openai.baseUrl', 'URL base compartida por las solicitudes de chat del SDK y las sesiones Realtime. Por defecto: https://api.openai.com/v1. Si usás un proxy, confirmá que admita ambos endpoints; la conexión WebRTC del navegador también usa esta URL.'],
+      ['ai.providers.deepseek.baseUrl', 'URL base de la API compatible con Chat Completions. Por defecto: https://api.deepseek.com. DeepSeek no ofrece embeddings ni Realtime en Runtime.'],
       ['ai.providers.openai.models.realtime', 'IDs de modelos disponibles para conversación hablada Realtime. Es un catálogo independiente de models.chat; no agregues aquí modelos de chat comunes.'],
       ['ai.providers.openai.realtime.voices', 'Voces habilitadas para la salida de audio Realtime. La transcripción de entrada no se configura ni se guarda.'],
     ],
