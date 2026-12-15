@@ -10,11 +10,16 @@ async function streamTurn(
   body: Record<string, unknown>,
   handlers: StreamHandlers,
   signal?: AbortSignal,
+  turnId?: string,
 ): Promise<'ok' | 'aborted'> {
   try {
     const res = await apiFetch(config, `${apiBaseUrl(config)}${path}`, {
       method: 'POST',
-      headers: apiHeaders(config, { 'Content-Type': 'application/json', Accept: 'text/event-stream' }),
+      headers: apiHeaders(config, {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        ...(turnId ? { 'X-Turn-Id': turnId } : {}),
+      }),
       body: JSON.stringify(body),
       signal,
     });
@@ -73,7 +78,7 @@ export function createMessagesApi(config: ClientConfig) {
      * @param text Texto del mensaje del usuario.
      * @param handlers Callbacks opcionales para los eventos del stream.
      * @param signal Señal opcional para cancelar la solicitud.
-     * @param options Imágenes adjuntas al mensaje; `images` tiene prioridad sobre `image`.
+     * @param options Imágenes adjuntas (`images` tiene prioridad sobre `image`) y un id opaco para correlacionar diagnósticos del turno.
      * @returns `ok` al finalizar o `aborted` si se cancela la solicitud.
      * @throws {ClientError} Si falla la respuesta HTTP o no se puede consumir el stream.
      */
@@ -93,6 +98,7 @@ export function createMessagesApi(config: ClientConfig) {
       },
       handlers,
       signal,
+      options.turnId,
     ),
 
     /**
@@ -103,6 +109,7 @@ export function createMessagesApi(config: ClientConfig) {
      * @param expectedLaterMessages Cantidad de mensajes posteriores esperada por el servidor, para validar concurrencia.
      * @param handlers Callbacks opcionales para los eventos del stream.
      * @param signal Señal opcional para cancelar la solicitud.
+     * @param turnId Id opaco opcional para correlacionar diagnósticos del turno.
      * @returns `ok` al finalizar o `aborted` si se cancela la solicitud.
      * @throws {ClientError} Si falla la respuesta HTTP o no se puede consumir el stream.
      */
@@ -113,12 +120,14 @@ export function createMessagesApi(config: ClientConfig) {
       expectedLaterMessages: number,
       handlers: StreamHandlers = {},
       signal?: AbortSignal,
+      turnId?: string,
     ): Promise<'ok' | 'aborted'> => streamTurn(
       config,
       `/v1/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/edit`,
       { text, expectedLaterMessages },
       handlers,
       signal,
+      turnId,
     ),
 
     resolveToolApproval: async (conversationId: string, messageId: string, approved: boolean): Promise<void> => {

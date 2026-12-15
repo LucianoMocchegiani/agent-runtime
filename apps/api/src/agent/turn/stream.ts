@@ -18,6 +18,7 @@ export async function streamPreparedAgentTurn(params: {
   tools: Record<string, Tool>;
   userOnlyToolNames: ReadonlySet<string>;
   abortSignal?: AbortSignal;
+  turnId?: string;
   outputTokenLimits: { maxOutputTokens: number };
   systemPrompt: string;
   messages: ModelMessage[];
@@ -31,6 +32,7 @@ export async function streamPreparedAgentTurn(params: {
     tools,
     userOnlyToolNames,
     abortSignal,
+    turnId,
     outputTokenLimits,
     systemPrompt,
     messages,
@@ -48,6 +50,7 @@ export async function streamPreparedAgentTurn(params: {
   const logTurn = (outcome: 'ok' | 'aborted' | 'error', fields: Record<string, unknown> = {}) => {
     const parts = {
       conv: conversationId,
+      turnId,
       model: model.id,
       outcome,
       ms: Date.now() - startedAt,
@@ -124,7 +127,7 @@ export async function streamPreparedAgentTurn(params: {
         await saveOnce(text, steps);
       },
       onAbort: async ({ steps }) => {
-        logTurn('aborted', { steps: steps.length });
+        logTurn('aborted', { steps: steps.length, partialChars: turnText.length });
         const fromEvent = Array.isArray(steps) ? (steps as AgentTurnStep[]) : [];
         const completed = fromEvent.length > 0 ? fromEvent : acc;
         const partialText = turnText || completed.map((step) => step.text ?? '').filter(Boolean).join('\n');
@@ -134,8 +137,25 @@ export async function streamPreparedAgentTurn(params: {
         if (isAbortError(event)) {
           logTurn('aborted');
         } else {
-          logTurn('error');
-          console.error(event);
+          logTurn('error', { steps: acc.length, partialChars: turnText.length });
+          const details = typeof event === 'object' && event !== null
+            ? event as { name?: unknown; code?: unknown; statusCode?: unknown; cause?: unknown }
+            : {};
+          const cause = typeof details.cause === 'object' && details.cause !== null
+            ? details.cause as { code?: unknown; cause?: unknown }
+            : {};
+          const rootCause = typeof cause.cause === 'object' && cause.cause !== null
+            ? cause.cause as { code?: unknown }
+            : {};
+          console.error('[turn-stream-error]', JSON.stringify({
+            conversationId,
+            turnId,
+            errorName: typeof details.name === 'string' ? details.name : undefined,
+            errorCode: typeof details.code === 'string' ? details.code : undefined,
+            statusCode: typeof details.statusCode === 'number' ? details.statusCode : undefined,
+            causeCode: typeof cause.code === 'string' ? cause.code : undefined,
+            rootCauseCode: typeof rootCause.code === 'string' ? rootCause.code : undefined,
+          }));
         }
         const partialText = turnText || acc.map((step) => step.text ?? '').filter(Boolean).join('\n');
         await saveOnce(undefined, acc, partialText);
