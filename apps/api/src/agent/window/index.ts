@@ -95,6 +95,7 @@ export function selectModelContext(
 ): { messages: ModelMessage[]; omittedRows: MessageDto[] } {
   const groups: TurnGroup[] = [];
   for (const row of rows) {
+    if (row.status === 'interrupted') continue;
     if (row.role === 'user' || groups.length === 0) groups.push({ rows: [], messages: [], messageRows: [] });
     const group = groups[groups.length - 1];
     group.rows.push(row);

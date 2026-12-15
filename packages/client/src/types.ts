@@ -82,6 +82,7 @@ export type Message = {
   toolName: string | null;
   toolArgs: unknown;
   toolResult: unknown;
+  status?: 'interrupted' | null;
   createdAt: string;
 };
 

@@ -58,6 +58,7 @@ model Message {
   toolName       String?      @map("tool_name")
   toolArgs       Json?        @map("tool_args")
   toolResult     Json?        @map("tool_result")
+  status         String?
   createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([conversationId, createdAt])

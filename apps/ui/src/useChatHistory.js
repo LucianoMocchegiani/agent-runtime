@@ -44,7 +44,8 @@ export default function useChatHistory({ conversationId, isVisible, delegationSt
       if (requestId !== messageLoadRequestRef.current) return false;
       const latestItems = addLocalImagePreviews(page.items);
       if (preserveHistory) {
-        const retained = messagesRef.current.filter(message => !message.pending);
+        const retained = messagesRef.current.filter(message => !message.pending && !(message.status === 'interrupted'
+          && latestItems.some(item => item.role === message.role && item.status === 'interrupted' && item.content === message.content)));
         const merged = new Map([...retained, ...latestItems].map(message => [message.id, message]));
         setMessages(sortMessages([...merged.values()]));
         setHasMoreMessages(hasMoreMessagesRef.current || page.hasMore);

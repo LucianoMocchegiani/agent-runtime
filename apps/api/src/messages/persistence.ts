@@ -46,6 +46,7 @@ function toMessageDto(row: {
   toolName: string | null;
   toolArgs: unknown;
   toolResult: unknown;
+  status: string | null;
   createdAt: Date;
 }): MessageDto {
   return {
@@ -56,6 +57,7 @@ function toMessageDto(row: {
     toolName: row.toolName,
     toolArgs: toJsonPrisma(row.toolArgs) as JsonValue,
     toolResult: toJsonPrisma(row.toolResult) as JsonValue,
+    status: row.status as MessageDto['status'],
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -134,6 +136,7 @@ export async function saveMessage(
       toolName: params.toolName,
       toolArgs: toJsonPrisma(params.toolArgs) as Prisma.InputJsonValue,
       toolResult: toJsonPrisma(params.toolResult) as Prisma.InputJsonValue,
+      status: params.status,
     },
   });
 }

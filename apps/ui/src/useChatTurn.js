@@ -86,8 +86,10 @@ export default function useChatTurn({
       }];
     });
 
+    let streamedText = '';
     const handlers = {
       onTextDelta: (delta) => {
+        streamedText += delta;
         setActivity('responding');
         setMessages(prev => {
           const last = prev[prev.length - 1];
@@ -125,6 +127,20 @@ export default function useChatTurn({
         ));
       },
     };
+    const preserveInterruptedText = () => {
+      const content = streamedText.trim();
+      setMessages(prev => {
+        const retained = prev.filter(message => message.id !== assistantKey);
+        const lastUserIndex = retained.map(message => message.role).lastIndexOf('user');
+        const currentTurn = retained.slice(lastUserIndex + 1);
+        if (!content || currentTurn.some(message => message.role === 'assistant' && message.content.trim() === content)) return retained;
+        return [...retained, {
+          id: assistantKey, conversationId, role: 'assistant', pending: false, status: 'interrupted',
+          content, toolName: null, toolArgs: null, toolResult: null,
+          createdAt: new Date().toISOString(),
+        }];
+      });
+    };
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -148,6 +164,7 @@ export default function useChatTurn({
       } else {
         const reconciled = await loadMessages({ preserveHistory: true });
         if (!reconciled) setMessages(prev => prev.filter(message => !message.pending));
+        preserveInterruptedText();
         setIsHistoryStale(!reconciled);
         setError(`${streamFailure ? `El asistente informó un error: ${streamFailure}.` : 'El turno se interrumpió.'} ${reconciled ? 'Se actualizó el historial; revisá si quedó una respuesta antes de volver a enviarlo.' : 'No se pudo actualizar el historial; usá «Actualizar historial» antes de volver a enviarlo.'} Las herramientas pueden haber aplicado efectos externos aunque no haya llegado una respuesta.`);
       }
@@ -159,13 +176,14 @@ export default function useChatTurn({
       }
       const reconciled = await loadMessages({ preserveHistory: true });
       if (!reconciled) setMessages(prev => prev.filter(message => !message.pending));
+      preserveInterruptedText();
       setIsHistoryStale(!reconciled);
       setMessages(prev => prev.map(message =>
         message.role === 'tool' && message.status === 'running'
           ? { ...message, status: wasAborted ? 'cancelled' : 'error' }
           : message
       ));
-      setError(`${wasAborted ? 'El turno se interrumpió.' : (error.message || 'Falló el envío del mensaje.')} ${reconciled ? 'Se actualizó el historial; revisá si quedó una respuesta antes de volver a enviarlo.' : 'No se pudo actualizar el historial; usá «Actualizar historial» antes de volver a enviarlo.'} Las herramientas pueden haber aplicado efectos externos aunque no haya llegado una respuesta.`);
+      setError(`${wasAborted ? 'El turno se interrumpió.' : (streamFailure || error.message || 'Falló el envío del mensaje.')} ${reconciled ? 'Se actualizó el historial; revisá si quedó una respuesta antes de volver a enviarlo.' : 'No se pudo actualizar el historial; usá «Actualizar historial» antes de volver a enviarlo.'} Las herramientas pueden haber aplicado efectos externos aunque no haya llegado una respuesta.`);
     } finally {
       abortRef.current = null;
       setIsLoading(false);

@@ -63,7 +63,8 @@ export async function streamPreparedAgentTurn(params: {
 
   let saved = false;
   const acc: AgentTurnStep[] = [];
-  const saveOnce = async (text: string | undefined, steps: unknown) => {
+  let turnText = '';
+  const saveOnce = async (text: string | undefined, steps: unknown, partialText?: string) => {
     if (saved) {
       await closeAll();
       return;
@@ -71,7 +72,7 @@ export async function streamPreparedAgentTurn(params: {
     saved = true;
     const loose = Array.isArray(steps) ? (steps as AgentTurnStep[]) : acc;
     try {
-      await persistAgentTurn(saveMessage, conversationId, userId, text, loose, userOnlyToolNames);
+      await persistAgentTurn(saveMessage, conversationId, userId, text, loose, userOnlyToolNames, partialText);
     } catch (error) {
       console.error(error);
     }
@@ -107,6 +108,9 @@ export async function streamPreparedAgentTurn(params: {
           console.warn('[llm-request] no se pudo serializar el payload de depuración');
         }
       },
+      onChunk: ({ chunk }) => {
+        if (chunk.type === 'text-delta') turnText += chunk.text;
+      },
       onStepFinish: (step) => {
         acc.push(step as AgentTurnStep);
       },
@@ -122,7 +126,9 @@ export async function streamPreparedAgentTurn(params: {
       onAbort: async ({ steps }) => {
         logTurn('aborted', { steps: steps.length });
         const fromEvent = Array.isArray(steps) ? (steps as AgentTurnStep[]) : [];
-        await saveOnce(undefined, fromEvent.length > 0 ? fromEvent : acc);
+        const completed = fromEvent.length > 0 ? fromEvent : acc;
+        const partialText = turnText || completed.map((step) => step.text ?? '').filter(Boolean).join('\n');
+        await saveOnce(undefined, completed, partialText);
       },
       onError: async (event) => {
         if (isAbortError(event)) {
@@ -131,7 +137,8 @@ export async function streamPreparedAgentTurn(params: {
           logTurn('error');
           console.error(event);
         }
-        await saveOnce(undefined, acc);
+        const partialText = turnText || acc.map((step) => step.text ?? '').filter(Boolean).join('\n');
+        await saveOnce(undefined, acc, partialText);
       },
     });
 

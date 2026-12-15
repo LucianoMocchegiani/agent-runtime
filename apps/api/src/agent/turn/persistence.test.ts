@@ -69,6 +69,34 @@ test('persists step text when final text is absent', async () => {
   }]);
 });
 
+test('persists streamed partial text as an interrupted assistant message', async () => {
+  const saved: unknown[] = [];
+  await persistAgentTurn(
+    saveMessageSpy(saved),
+    'conversation-1',
+    'user-1',
+    undefined,
+    [{
+      text: 'Completed step.',
+      toolCalls: [{ toolName: 'lookup', input: { key: 'x' } }],
+      toolResults: [{ output: { ok: true } }],
+    }],
+    new Set(),
+    '  Partial answer',
+  );
+
+  assert.deepEqual(saved, [
+    {
+      conversationId: 'conversation-1', userId: 'user-1', role: 'tool', toolName: 'lookup',
+      toolArgs: { key: 'x' }, toolResult: { ok: true }, content: 'lookup → {"ok":true}',
+    },
+    {
+      conversationId: 'conversation-1', userId: 'user-1', role: 'assistant',
+      content: 'Partial answer', status: 'interrupted',
+    },
+  ]);
+});
+
 test('persists userOnly calls as pending and does not expose the sentinel result', async () => {
   const saved: unknown[] = [];
   await persistAgentTurn(
