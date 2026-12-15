@@ -5,6 +5,7 @@ import {
   getConversation as persistGetConversation,
   updateConversation as persistUpdateConversation,
   applyAutomaticTitle as persistAutomaticTitle,
+  reorderConversation as persistReorderConversation,
 } from './persistence.js';
 import type { Principal } from '../auth/contracts.js';
 import type { ConversationDto, UpdateConversationPatch } from './contracts.js';
@@ -19,13 +20,14 @@ import { CONVERSATION_TITLE_MAX_LENGTH } from './constants.js';
 export async function listConversations(
   principal: Principal,
   archived: boolean,
-  options: { limit: number; before?: { updatedAt: string; id: string } },
+  options: { limit: number; before?: { updatedAt: string; id: string } | { sortOrder: number; id: string }; manualOrder?: boolean },
 ): Promise<ConversationDto[]> {
   return persistListConversations({
     userId: principal.userId,
     archived,
     limit: options.limit,
     ...(options.before ? { before: options.before } : {}),
+    ...(options.manualOrder ? { manualOrder: true } : {}),
   });
 }
 
@@ -45,6 +47,16 @@ export async function createConversation(
     title,
     agentProfileId,
   });
+}
+
+/** Reordena dos conversaciones activas propiedad del principal. */
+export async function reorderConversation(
+  principal: Principal,
+  id: string,
+  targetId: string,
+  position: 'before' | 'after',
+): Promise<void> {
+  return persistReorderConversation({ userId: principal.userId, id, targetId, position });
 }
 
 /** Obtiene una conversación del principal; nunca permite consultar hilos ajenos. */

@@ -32,7 +32,8 @@ Las rutas administrativas están bajo `/admin` y tienen autorización propia. La
 
 | Método | Ruta | Body | Respuesta |
 |---|---|---|---|
-| `GET` | `/v1/conversations` | — | `{ items: Conversation[] }`; `?archived=true` lista archivadas. |
+| `GET` | `/v1/conversations` | — | `{ items: Conversation[] }`; activas por orden manual, archivadas por actividad reciente (`?archived=true`). |
+| `POST` | `/v1/conversations/:id/reorder` | `{ targetId: string, position: 'before' \| 'after' }` | Reordena dos conversaciones activas propias. |
 | `POST` | `/v1/conversations` | `{ title?: string \| null, agentProfileId?: string \| null }` | 201 y conversación creada. Si se omite el perfil, usa el predeterminado para chats nuevos. |
 | `GET` | `/v1/conversations/:id` | — | Conversación del usuario autenticado. |
 | `PATCH` | `/v1/conversations/:id` | `{ title?, archived?: boolean, agentProfileId?: string \| null }` | Conversación actualizada. `agentProfileId: null` selecciona el predeterminado actual. |

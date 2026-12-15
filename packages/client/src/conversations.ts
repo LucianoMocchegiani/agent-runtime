@@ -59,6 +59,16 @@ export function createConversationsApi(config: ClientConfig) {
       return parseJson<Conversation>(res);
     },
 
+    /** Mueve una conversación antes o después de otra activa. @throws {ClientError} Si falla la solicitud. */
+    reorder: async (id: string, targetId: string, position: 'before' | 'after'): Promise<void> => {
+      const res = await apiFetch(config, `${apiBaseUrl(config)}/v1/conversations/${id}/reorder`, {
+        method: 'POST',
+        headers: apiHeaders(config, { 'Content-Type': 'application/json', Accept: 'application/json' }),
+        body: JSON.stringify({ targetId, position }),
+      });
+      if (!res.ok) throw new ClientError(res.status, `HTTP ${res.status}`);
+    },
+
     /** Obtiene una conversación por identificador. @throws {ClientError} Si falla la solicitud. */
     get: async (id: string): Promise<Conversation> => {
       const res = await apiFetch(config, `${apiBaseUrl(config)}/v1/conversations/${id}`, {
