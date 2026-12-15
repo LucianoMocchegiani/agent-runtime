@@ -27,6 +27,7 @@ import {
   MessageNotEditableError,
 } from './errors.js';
 import { assertConversationOwner } from '../conversations/access.js';
+import { findNullCharacterFields } from './persistence-diagnostics.js';
 
 function toJsonPrisma(value: unknown): unknown {
   if (value === null || value === undefined) return null;
@@ -128,17 +129,39 @@ export async function saveMessage(
 ): Promise<void> {
   const { conversationId, userId } = params;
   await assertConversationOwner(conversationId, userId);
-  await prisma.message.create({
-    data: {
-      conversationId: params.conversationId,
+  try {
+    await prisma.message.create({
+      data: {
+        conversationId: params.conversationId,
+        role: params.role,
+        content: params.content,
+        toolName: params.toolName,
+        toolArgs: toJsonPrisma(params.toolArgs) as Prisma.InputJsonValue,
+        toolResult: toJsonPrisma(params.toolResult) as Prisma.InputJsonValue,
+        status: params.status,
+      },
+    });
+  } catch (error) {
+    console.error('[message-persistence] create failed', JSON.stringify({
+      conversationId,
       role: params.role,
-      content: params.content,
-      toolName: params.toolName,
-      toolArgs: toJsonPrisma(params.toolArgs) as Prisma.InputJsonValue,
-      toolResult: toJsonPrisma(params.toolResult) as Prisma.InputJsonValue,
-      status: params.status,
-    },
-  });
+      status: params.status ?? null,
+      toolName: params.toolName ?? null,
+      contentLength: params.content.length,
+      nullCharacterFields: findNullCharacterFields({
+        conversationId,
+        role: params.role,
+        content: params.content,
+        toolName: params.toolName,
+        toolArgs: params.toolArgs,
+        toolResult: params.toolResult,
+        status: params.status,
+      }),
+      errorName: error instanceof Error ? error.name : null,
+      errorCode: typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' ? error.code : null,
+    }));
+    throw error;
+  }
 }
 
 /**
