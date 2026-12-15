@@ -105,8 +105,10 @@ export type ModelInfo = {
 /** Catálogo de modelos junto al modelo predeterminado para chats nuevos. */
 export type ModelList = { default: string; items: ModelInfo[] };
 
-/** Adjuntos opcionales enviados con el mensaje actual. */
+/** Adjuntos y metadatos opcionales enviados con el mensaje actual. */
 export type SendOptions = {
+  /** Identificador opaco para correlacionar logs del navegador y Runtime. */
+  turnId?: string;
   /** Data URLs temporales de imágenes; el servidor no las persiste. */
   images?: string[];
   /** Compatibilidad con clientes antiguos que envían una sola imagen. */

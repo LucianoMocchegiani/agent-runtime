@@ -58,6 +58,7 @@ export function createApp(): Hono<AppEnv> {
         'Last-Event-ID',
         'X-Voice-Trace-Id',
         'X-Voice-Call-Id',
+        'X-Turn-Id',
       ],
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       credentials: true,

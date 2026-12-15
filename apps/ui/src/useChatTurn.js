@@ -53,6 +53,29 @@ export default function useChatTurn({
     }
 
     let streamFailure = '';
+    const turnId = crypto.randomUUID();
+    const startedAt = Date.now();
+    let toolStarts = 0;
+    let failureLogged = false;
+    const logFailure = (reason, error) => {
+      if (failureLogged) return;
+      failureLogged = true;
+      const cause = error?.cause;
+      console.warn('[chat-turn-failure]', JSON.stringify({
+        turnId,
+        conversationId,
+        reason,
+        durationMs: Date.now() - startedAt,
+        receivedTextChars: streamedText.length,
+        toolStarts,
+        errorName: typeof error?.name === 'string' ? error.name : undefined,
+        errorCode: typeof error?.code === 'string' || typeof error?.code === 'number' ? error.code : undefined,
+        causeName: typeof cause?.name === 'string' ? cause.name : undefined,
+        causeCode: typeof cause?.code === 'string' ? cause.code : undefined,
+        rootCauseCode: typeof cause?.cause?.code === 'string' ? cause.cause.code : undefined,
+        httpStatus: typeof error?.status === 'number' ? error.status : undefined,
+      }));
+    };
     const imageNote = selectedImages.length === 1
       ? '[Imagen adjunta; no almacenada]'
       : `[${selectedImages.length} imágenes adjuntas; no almacenadas]`;
@@ -104,6 +127,7 @@ export default function useChatTurn({
         });
       },
       onToolStart: (id, name) => {
+        toolStarts += 1;
         setActivity('tool');
         setMessages(prev => [...prev, {
           id, conversationId, role: 'tool', status: 'running', pending: true,
@@ -154,14 +178,17 @@ export default function useChatTurn({
           messages.filter(message => !message.pending && isMessageAfter(message, editTarget)).length,
           handlers,
           controller.signal,
+          turnId,
         )
         : await client.messages.send(conversationId, text, handlers, controller.signal, {
+          turnId,
           images: selectedImages.map(image => image.dataUrl),
         });
       if (result === 'ok' && !streamFailure) {
         void loadMessages({ preserveHistory: true });
         void refreshConversation().catch(error => setError(error.message));
       } else {
+        logFailure(streamFailure ? 'server-stream-error' : result === 'aborted' ? 'aborted' : 'stream-incomplete');
         const reconciled = await loadMessages({ preserveHistory: true });
         if (!reconciled) setMessages(prev => prev.filter(message => !message.pending));
         preserveInterruptedText();
@@ -170,6 +197,7 @@ export default function useChatTurn({
       }
     } catch (error) {
       const wasAborted = error.name === 'AbortError';
+      logFailure(wasAborted ? 'aborted' : 'request-or-stream-error', error);
       if (editTarget) {
         setInput(text);
         setEditingMessage(null);

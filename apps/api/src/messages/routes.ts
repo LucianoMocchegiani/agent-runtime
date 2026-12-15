@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import {
   MESSAGE_BODY_MAX_BYTES,
@@ -29,6 +30,16 @@ import {
 } from './errors.js';
 
 type IncomingImage = { data: Uint8Array; mediaType: string };
+
+function readTurnId(value: string | undefined): string {
+  return value && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value) ? value : randomUUID();
+}
+
+function logClientDisconnect(signal: AbortSignal, conversationId: string, turnId: string): void {
+  const log = () => console.warn('[turn-client-disconnect]', JSON.stringify({ conversationId, turnId }));
+  if (signal.aborted) log();
+  else signal.addEventListener('abort', log, { once: true });
+}
 
 function bodyRecord(body: unknown): Record<string, unknown> {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
@@ -227,6 +238,8 @@ messageRoutes.post('/:messageId/edit', async (c) => {
       throw error;
     }
 
+    const turnId = readTurnId(c.req.header('X-Turn-Id'));
+    logClientDisconnect(c.req.raw.signal, id, turnId);
     const response = await streamAgentTurn(
       id,
       principal,
@@ -237,7 +250,7 @@ messageRoutes.post('/:messageId/edit', async (c) => {
       c.get('mcpAuth') ?? undefined,
       [],
       profile,
-      { userMessageAlreadySaved: true },
+      { userMessageAlreadySaved: true, turnId },
     );
     return await releaseTurnWhenResponseEnds(response, turnLease.release);
   } catch (error) {
@@ -289,6 +302,8 @@ messageRoutes.post('/', async (c) => {
     throw new HTTPException(409, { message: 'Ya hay un turno en curso en esta conversación. Esperá a que termine antes de enviar otro.' });
   }
   try {
+    const turnId = readTurnId(c.req.header('X-Turn-Id'));
+    logClientDisconnect(c.req.raw.signal, id, turnId);
     const response = await streamAgentTurn(
       id,
       principal,
@@ -299,6 +314,7 @@ messageRoutes.post('/', async (c) => {
       c.get('mcpAuth') ?? undefined,
       images,
       profile,
+      { turnId },
     );
     return await releaseTurnWhenResponseEnds(response, turnLease.release);
   } catch (error) {

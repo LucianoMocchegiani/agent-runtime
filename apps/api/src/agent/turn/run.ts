@@ -26,7 +26,7 @@ export async function streamAgentTurn(
   mcpTokens?: Record<string, string>,
   images: IncomingImage[] = [],
   agentProfile?: Pick<AgentProfile, 'id' | 'name' | 'model' | 'config'>,
-  options: { userMessageAlreadySaved?: boolean; isDelegation?: boolean } = {},
+  options: { userMessageAlreadySaved?: boolean; isDelegation?: boolean; turnId?: string } = {},
 ): Promise<Response> {
   const failMessage = 'El asistente no está disponible.';
   // El turno conserva una configuración coherente incluso si otra versión se publica mientras corre.
@@ -100,13 +100,18 @@ export async function streamAgentTurn(
       tools,
       userOnlyToolNames,
       abortSignal,
+      turnId: options.turnId,
       ...preparedContext,
     });
   } catch (error) {
     await registry.close().catch(() => undefined);
     if (abortSignal?.aborted) abortSignal.throwIfAborted();
     if (error instanceof HTTPException) throw error;
-    console.error(error);
+    console.error('[turn-preparation-error]', JSON.stringify({
+      conversationId,
+      turnId: options.turnId,
+      errorName: error instanceof Error ? error.name : undefined,
+    }));
     throw new HTTPException(502, { message: failMessage });
   }
 }
