@@ -16,6 +16,7 @@ import {
   getConversation,
   listConversations,
   parseTitleInput,
+  reorderConversation,
   updateConversation,
 } from './service.js';
 
@@ -40,15 +41,16 @@ conversationRoutes.get('/', async (c) => {
   if (!Number.isInteger(limit) || limit < 1 || limit > CONVERSATION_LIST_MAX_LIMIT) {
     throw new HTTPException(400, { message: `limit debe ser un entero entre 1 y ${CONVERSATION_LIST_MAX_LIMIT}.` });
   }
-  let before: { updatedAt: string; id: string } | undefined;
+  let before: { updatedAt: string; id: string } | { sortOrder: number; id: string } | undefined;
   try {
-    before = decodeOptionalConversationCursor(c.req.query('cursor'), scope);
+    before = decodeOptionalConversationCursor(c.req.query('cursor'), scope, !archived);
   } catch (error) {
     throw new HTTPException(400, { message: error instanceof Error ? error.message : 'Cursor de conversaciones inválido.' });
   }
   const rows = await listConversations(c.get('principal'), archived, {
     limit: limit + 1,
     ...(before ? { before } : {}),
+    manualOrder: !archived,
   });
   const items = rows.slice(0, limit);
   const last = items.at(-1);
@@ -57,7 +59,9 @@ conversationRoutes.get('/', async (c) => {
     items,
     hasMore,
     nextCursor: hasMore && last
-      ? encodeConversationCursor({ updatedAt: last.updatedAt, id: last.id, scope })
+      ? encodeConversationCursor(archived
+        ? { updatedAt: last.updatedAt, id: last.id, scope }
+        : { sortOrder: last.sortOrder, id: last.id, scope })
       : null,
   });
 });
@@ -87,6 +91,17 @@ conversationRoutes.get('/:id', async (c) => {
   const id = requireConversationId(c.req.param('id'));
   const row = await getConversation(c.get('principal'), id);
   return c.json(row);
+});
+
+conversationRoutes.post('/:id/reorder', async (c) => {
+  const id = requireConversationId(c.req.param('id'));
+  const body = asRecord(await readJsonBody(c.req.raw));
+  if (typeof body.targetId !== 'string' || (body.position !== 'before' && body.position !== 'after')) {
+    throw new HTTPException(400, { message: 'targetId y position (before/after) son obligatorios.' });
+  }
+  const targetId = requireConversationId(body.targetId);
+  await reorderConversation(c.get('principal'), id, targetId, body.position);
+  return c.json({ ok: true });
 });
 
 conversationRoutes.patch('/:id', async (c) => {

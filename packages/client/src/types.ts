@@ -38,6 +38,7 @@ export type Conversation = {
   createdAt: string;
   updatedAt: string;
   agentProfileId: string | null;
+  sortOrder: number;
 };
 
 /** Campos públicos del perfil de agente disponibles para la aplicación cliente. */

@@ -9,6 +9,7 @@ export type ConversationDto = {
   createdAt: string;
   updatedAt: string;
   agentProfileId: string | null;
+  sortOrder: number;
 };
 
 /** Parámetros de creación de una conversación y perfil inicial. */
@@ -26,10 +27,7 @@ export type UpdateConversationPatch = {
 };
 
 /** Cursor estable para paginar conversaciones por actividad e identificador. */
-export type ConversationCursor = {
-  updatedAt: string;
-  id: string;
-};
+export type ConversationCursor = { updatedAt: string; id: string } | { sortOrder: number; id: string };
 
 /** Filtros de listado paginado de conversaciones por usuario. */
 export type ListConversationsParams = {
@@ -38,6 +36,7 @@ export type ListConversationsParams = {
   archived?: boolean;
   limit?: number;
   before?: ConversationCursor;
+  manualOrder?: boolean;
 };
 
 /** Identificador y propietario requeridos para consultar una conversación. */
