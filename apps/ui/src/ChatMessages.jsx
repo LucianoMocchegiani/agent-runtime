@@ -110,6 +110,8 @@ function MessageBubble({ message, onOpenConversation, onEditMessage }) {
 
     <div className={`${ChatStyles.bubble} ${ChatStyles[message.role]}`}>
 
+      {message.status === 'interrupted' && <small className={ChatStyles.interrupted} role="status">Respuesta interrumpida; contenido parcial</small>}
+
       <MarkdownContent content={message.content} preserveWhitespace={message.role === 'user'} />
 
       {(message.imageDataUrls ?? (message.imageDataUrl ? [message.imageDataUrl] : [])).map((imageDataUrl, index) => (

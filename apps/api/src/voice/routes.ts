@@ -48,7 +48,7 @@ voiceRoutes.post('/session', async (c) => {
     const tools = await listRealtimeVoiceTools(c);
     const history = await getContext({ conversationId: id, userId: c.get('principal').userId });
     const realtimeConfig = voiceProfile!;
-    const priorTurns = history.messages.slice(-realtimeConfig.maxContextMessages).map((message) => {
+    const priorTurns = history.messages.filter((message) => message.status !== 'interrupted').slice(-realtimeConfig.maxContextMessages).map((message) => {
       if (message.role === 'tool') return `Herramienta ${message.toolName ?? 'tool'}: ${(JSON.stringify(message.toolResult) ?? 'null').slice(0, realtimeConfig.maxToolResultCharacters)}`;
       return `${message.role === 'user' ? 'Usuario' : 'Asistente'}: ${message.content.slice(0, realtimeConfig.maxMessageCharacters)}`;
     }).join('\n');

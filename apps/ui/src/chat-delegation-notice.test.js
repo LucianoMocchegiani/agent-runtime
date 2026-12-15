@@ -126,6 +126,13 @@ test('el composer conserva conversación hablada y no expone dictado manual', ()
   assert.match(chatComposerViewSource, /handsFreeMode/);
 });
 
+test('la respuesta parcial interrumpida se conserva y se identifica en el historial', () => {
+  assert.match(chatTurnSource, /streamedText \+= delta/);
+  assert.match(chatTurnSource, /status: 'interrupted'/);
+  assert.match(chatHistorySource, /item\.status === 'interrupted' && item\.content === message\.content/);
+  assert.match(chatMessagesSource, /Respuesta interrumpida; contenido parcial/);
+});
+
 test('el renderizado de Markdown queda separado de las burbujas y la lista de mensajes', () => {
   assert.match(chatMessagesSource, /import MarkdownContent from '\.\/MarkdownContent\.jsx'/);
   assert.doesNotMatch(chatMessagesSource, /function renderMarkdownBlocks|function MarkdownInline|function MermaidDiagram/);

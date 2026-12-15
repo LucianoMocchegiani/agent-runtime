@@ -69,6 +69,15 @@ test('reports only the contiguous older turns omitted from the model context', (
   assert.deepEqual(selected.messages, build(rows.slice(2), 11));
 });
 
+test('does not resend interrupted partial answers in conversation context', () => {
+  const rows = [
+    message('user', 'user', 'question'),
+    message('partial', 'assistant', 'unfinished', { status: 'interrupted' }),
+  ];
+
+  assert.deepEqual(build(rows, 100), [{ role: 'user', content: 'question' }]);
+});
+
 test('does not resend persisted tool results in conversation context', () => {
   const rows = [
     message('user', 'user', 'question'),

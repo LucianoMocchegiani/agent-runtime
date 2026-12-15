@@ -21,6 +21,7 @@ export type MessageDto = {
   toolName: string | null;
   toolArgs: JsonValue | null;
   toolResult: JsonValue | null;
+  status?: 'interrupted' | null;
   createdAt: string;
 };
 
@@ -60,6 +61,7 @@ export type SaveMessageParams = {
   toolName?: string | null;
   toolArgs?: JsonValue | null;
   toolResult?: JsonValue | null;
+  status?: 'interrupted' | null;
 };
 
 /** Solicitud de edición optimista; confirma cuántos mensajes posteriores se eliminarán. */

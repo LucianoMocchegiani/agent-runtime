@@ -54,6 +54,7 @@ function assistantTextOf(text: string | undefined, steps: AgentTurnStep[]): stri
  * @param userId Propietario del hilo.
  * @param text Texto final generado por el modelo, si existe.
  * @param steps Pasos y llamadas a herramientas reportados por el SDK.
+ * @param interruptedText Texto transmitido antes de un error o cancelación, si aplica.
  */
 export async function persistAgentTurn(
   saveMessage: typeof import('../../messages/persistence.js').saveMessage,
@@ -62,11 +63,12 @@ export async function persistAgentTurn(
   text: string | undefined,
   steps: AgentTurnStep[],
   userOnlyToolNames: ReadonlySet<string> = new Set(),
+  interruptedText?: string,
 ): Promise<void> {
   let savedStepText = false;
   for (const step of steps) {
     const stepText = step.text?.trim();
-    if (stepText) {
+    if (stepText && interruptedText === undefined) {
       await saveMessage({
         conversationId,
         userId,
@@ -109,12 +111,22 @@ export async function persistAgentTurn(
     }
   }
   const trimmed = assistantTextOf(text, steps);
-  if (!savedStepText && trimmed) {
+  if (interruptedText === undefined && !savedStepText && trimmed) {
     await saveMessage({
       conversationId,
       userId,
       role: 'assistant',
       content: trimmed,
+    });
+  }
+  const partial = interruptedText === undefined ? '' : interruptedText.trim() || assistantTextOf(undefined, steps);
+  if (partial) {
+    await saveMessage({
+      conversationId,
+      userId,
+      role: 'assistant',
+      content: partial,
+      status: 'interrupted',
     });
   }
 }
