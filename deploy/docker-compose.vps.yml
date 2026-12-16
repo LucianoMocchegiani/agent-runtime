@@ -1,0 +1,55 @@
+# VPS: instalación independiente detrás del Traefik compartido.
+name: agent-runtime-vps
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en deploy/.env.vps}
+      POSTGRES_DB: memory
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agent -d memory"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    image: ghcr.io/lucianomocchegiani/agent-runtime:${AGENT_RUNTIME_VERSION:-0.1.0}
+    working_dir: /app
+    command: ["npm", "run", "prisma:deploy", "-w", "apps/api"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://agent:${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en deploy/.env.vps}@postgres:5432/memory?schema=public
+
+  agent-runtime:
+    image: ghcr.io/lucianomocchegiani/agent-runtime:${AGENT_RUNTIME_VERSION:-0.1.0}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3030:3030"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    env_file: ./.env.vps
+    environment:
+      DATABASE_URL: postgresql://agent:${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en deploy/.env.vps}@postgres:5432/memory?schema=public
+      RUNTIME_CONFIG_ENCRYPTION_KEY: ${RUNTIME_CONFIG_ENCRYPTION_KEY:?Definí RUNTIME_CONFIG_ENCRYPTION_KEY en deploy/.env.vps}
+      RUNTIME_ADMIN_USERNAME: ${RUNTIME_ADMIN_USERNAME:?Definí RUNTIME_ADMIN_USERNAME en deploy/.env.vps}
+      RUNTIME_ADMIN_PASSWORD: ${RUNTIME_ADMIN_PASSWORD:?Definí RUNTIME_ADMIN_PASSWORD en deploy/.env.vps}
+    labels:
+      - traefik.enable=true
+      - "traefik.http.routers.agent-runtime.rule=Host(`${AGENT_RUNTIME_HOST:?Definí AGENT_RUNTIME_HOST en deploy/.env.vps}`)"
+      - traefik.http.routers.agent-runtime.entrypoints=websecure
+      - traefik.http.routers.agent-runtime.tls=true
+      - traefik.http.routers.agent-runtime.tls.certresolver=letsencrypt-dns
+      - traefik.http.services.agent-runtime.loadbalancer.server.port=3030
+
+volumes:
+  pgdata:
