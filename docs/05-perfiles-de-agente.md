@@ -12,9 +12,11 @@ La asociación es una referencia sin FK entre esquemas. Runtime valida el perfil
 
 ## Asignación y cambios
 
-- Al crear una conversación, se puede elegir un perfil activo. Si no se envía uno, se asigna el perfil predeterminado para nuevos chats.
-- La UI ofrece un selector para nuevos chats y muestra un selector en cada conversación. Cambiar el predeterminado solo afecta a los chats que se creen después; no modifica conversaciones existentes.
-- `PATCH /v1/conversations/:id` acepta `agentProfileId` para cambiar la asignación. Enviar `null` restablece el perfil predeterminado vigente.
+- Al crear una conversación, se puede elegir un perfil activo permitido para el scope del usuario. Si no se envía uno, Runtime usa el perfil predeterminado si está permitido; si no, el primer perfil permitido. Sin perfiles permitidos, responde `403`.
+- `GET /v1/agent-profiles` devuelve únicamente perfiles que el solicitante puede seleccionar.
+- `PATCH /v1/conversations/:id` acepta `agentProfileId` para cambiar la asignación y valida el permiso en el servidor. Enviar `null` restablece el perfil predeterminado accesible vigente.
+- Los permisos se vuelven a comprobar al iniciar turnos de chat/voz, aprobar herramientas y ejecutar delegaciones; cambiar un perfil a un scope más restrictivo bloquea su uso en conversaciones existentes para quienes ya no están autorizados.
+- Los scopes los determina Runtime a partir de la identidad validada: `admin` (administrador registrado de Runtime), `user-auth` (usuario autenticado) o `user-anon` (sesión anónima). El cliente no puede elegir ni declarar su scope.
 - Los perfiles archivados no se ofrecen para nuevas asignaciones, pero se conservan para las conversaciones que ya los usan. Runtime puede resolverlos para esos hilos.
 - Un cambio en la configuración del perfil se aplica a los próximos turnos. Un turno en curso conserva la instantánea con la que comenzó.
 
@@ -29,6 +31,20 @@ La asociación es una referencia sin FK entre esquemas. Runtime valida el perfil
   }
 }
 ```
+
+## Scopes de acceso
+
+`config.allowedScopes` permite limitar qué identidades pueden seleccionar y usar un perfil:
+
+```json
+{
+  "config": {
+    "allowedScopes": ["admin", "user-auth"]
+  }
+}
+```
+
+Los valores admitidos son `admin`, `user-auth` y `user-anon`. Una lista vacía bloquea el perfil para todos; si se omite la propiedad, se conserva el acceso anterior para los tres scopes. Por ejemplo, `{"allowedScopes":["admin"]}` lo reserva a administradores de Runtime.
 
 ## Configuración de voz por perfil
 

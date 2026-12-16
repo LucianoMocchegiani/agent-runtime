@@ -1,5 +1,8 @@
 import type { ChatConfig } from '../config.js';
 
+export const AGENT_PROFILE_SCOPES = ['admin', 'user-auth', 'user-anon'] as const;
+export type AgentProfileScope = (typeof AGENT_PROFILE_SCOPES)[number];
+
 /** Modelo completo `proveedor/modelo` seleccionado, o `null` si embeddings está deshabilitado. */
 export type EmbeddingConfig = { model: string } | null;
 /** Selección de modelos específicos para cada capacidad de un perfil. */
@@ -35,6 +38,8 @@ export type AgentProfileConfig = {
   chat: AgentProfileChatConfig;
   /** MCP server names enabled for this profile; omitted keeps legacy all-MCP behavior. */
   mcpServers?: string[];
+  /** User categories allowed to select and use this profile; omitted preserves legacy access. */
+  allowedScopes?: AgentProfileScope[];
   realtime?: AgentProfileRealtimeConfig;
 };
 /** Perfil persistido que fija modelos y parámetros de comportamiento para un hilo. */

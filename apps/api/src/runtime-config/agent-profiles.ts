@@ -49,11 +49,6 @@ export async function initializeNewChatDefaultProfile(): Promise<void> {
   await insertInitialDefaultProfile(first.id);
 }
 
-/** Resuelve el perfil completo que se asignará por defecto a conversaciones nuevas. */
-export async function getNewChatDefaultAgentProfile(): Promise<AgentProfile> {
-  return (await readAgentProfile(await getNewChatDefaultProfileId())) ?? readFirstActiveAgentProfile();
-}
-
 /** Valida y crea un perfil de agente activo. */
 export async function createAgentProfile(input: { name: unknown; model: unknown; config: unknown }): Promise<AgentProfile> {
   return insertAgentProfile(validateAgentProfileInput(input.name, input.model, input.config));

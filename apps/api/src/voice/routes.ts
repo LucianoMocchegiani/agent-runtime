@@ -4,6 +4,7 @@ import type { AppEnv } from '../auth/contracts.js';
 import { requireConversationId } from '../conversations/ids.js';
 import { getConversation } from '../conversations/service.js';
 import { getAgentProfile } from '../runtime-config/agent-profiles.js';
+import { canPrincipalSelectAgentProfile } from '../runtime-config/agent-profile-access.js';
 import type { AgentProfileRealtimeConfig } from '../runtime-config/contracts.js';
 import { getContext } from '../messages/persistence.js';
 import { readJsonBody } from '../http/request-body.js';
@@ -22,6 +23,9 @@ async function conversationVoiceProfile(c: Context<AppEnv>): Promise<Conversatio
   if (conversation.archivedAt) throw new HTTPException(409, { message: 'Conversation archived' });
   if (!conversation.agentProfileId) return {};
   const profile = await getAgentProfile(conversation.agentProfileId, true);
+  if (profile && !await canPrincipalSelectAgentProfile(profile, c.get('accessToken'), c.get('principal').userId)) {
+    throw new HTTPException(403, { message: 'No tenés permiso para usar el perfil asignado a esta conversación.' });
+  }
   return { realtime: profile?.config.realtime, realtimeModel: profile?.model.realtime };
 }
 
