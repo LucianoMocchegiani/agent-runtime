@@ -15,12 +15,14 @@ import type {
 import { ConversationNotFoundError } from './errors.js';
 import { assertConversationOwner } from './access.js';
 import { titleFromFirstMessage } from './title.js';
+import { reorderConversationIds } from './ordering.js';
 
 function toConversationDto(row: {
   id: string;
   userId: string;
   title: string | null;
   agentProfileId: string | null;
+  sortOrder: number;
   archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -30,6 +32,7 @@ function toConversationDto(row: {
     userId: row.userId,
     title: row.title,
     agentProfileId: row.agentProfileId,
+    sortOrder: row.sortOrder,
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -42,8 +45,8 @@ export async function listConversations(
 ): Promise<ConversationDto[]> {
   const requestedLimit = params.limit ?? CONVERSATION_PERSISTENCE_MAX_TAKE;
   const limit = Math.max(1, Math.min(requestedLimit, CONVERSATION_PERSISTENCE_MAX_TAKE));
-  const beforeUpdatedAt = params.before ? new Date(params.before.updatedAt) : null;
-  if (params.before && (!beforeUpdatedAt || !Number.isFinite(beforeUpdatedAt.getTime()))) {
+  const beforeUpdatedAt = params.before && 'updatedAt' in params.before ? new Date(params.before.updatedAt) : null;
+  if (params.before && 'updatedAt' in params.before && (!beforeUpdatedAt || !Number.isFinite(beforeUpdatedAt.getTime()))) {
     throw new Error('Invalid conversation cursor');
   }
   const rows = await prisma.conversation.findMany({
@@ -52,14 +55,21 @@ export async function listConversations(
       ...(params.archived === undefined ? {} : {
         archivedAt: params.archived ? { not: null } : null,
       }),
-      ...(params.before && beforeUpdatedAt ? {
+      ...(params.manualOrder && params.archived !== true && params.before && 'sortOrder' in params.before ? {
+        OR: [
+          { sortOrder: { gt: params.before.sortOrder } },
+          { sortOrder: params.before.sortOrder, id: { gt: params.before.id } },
+        ],
+      } : !params.manualOrder && params.before && 'updatedAt' in params.before && beforeUpdatedAt ? {
         OR: [
           { updatedAt: { lt: beforeUpdatedAt } },
           { updatedAt: beforeUpdatedAt, id: { lt: params.before.id } },
         ],
       } : {}),
     },
-    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+    orderBy: params.manualOrder && params.archived !== true
+      ? [{ sortOrder: 'asc' }, { id: 'asc' }]
+      : [{ updatedAt: 'desc' }, { id: 'desc' }],
     take: limit,
   });
   return rows.map(toConversationDto);
@@ -69,15 +79,44 @@ export async function listConversations(
 export async function createConversation(
   params: CreateConversationParams,
 ): Promise<ConversationDto> {
-  const row = await prisma.conversation.create({
-    data: {
-      userId: params.userId,
-      tenantId: DEFAULT_CONVERSATION_TENANT_ID,
-      title: params.title ?? null,
-      agentProfileId: params.agentProfileId ?? null,
-    },
+  const row = await prisma.$transaction(async (tx) => {
+    const first = await tx.conversation.findFirst({
+      where: { userId: params.userId, archivedAt: null },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      select: { sortOrder: true },
+    });
+    return tx.conversation.create({
+      data: {
+        userId: params.userId,
+        tenantId: DEFAULT_CONVERSATION_TENANT_ID,
+        title: params.title ?? null,
+        agentProfileId: params.agentProfileId ?? null,
+        sortOrder: (first?.sortOrder ?? 0) - 1,
+      },
+    });
   });
   return toConversationDto(row);
+}
+
+/** Reordena conversaciones activas del mismo usuario sin permitir referencias a hilos ajenos. */
+export async function reorderConversation(params: {
+  userId: string;
+  id: string;
+  targetId: string;
+  position: 'before' | 'after';
+}): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const rows = await tx.conversation.findMany({
+      where: { userId: params.userId, archivedAt: null },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+    const orderedIds = reorderConversationIds(rows.map((row) => row.id), params.id, params.targetId, params.position);
+    if (!orderedIds) throw new ConversationNotFoundError();
+    for (const [sortOrder, id] of orderedIds.entries()) {
+      await tx.conversation.update({ where: { id }, data: { sortOrder } });
+    }
+  });
 }
 
 /** Obtiene una conversación después de validar que pertenece al usuario indicado. */
@@ -99,10 +138,18 @@ export async function updateConversation(
 ): Promise<ConversationDto> {
   const { id, userId, patch } = params;
   await assertConversationOwner(id, userId);
+  const firstActive = patch.archived === false
+    ? await prisma.conversation.findFirst({
+      where: { userId, archivedAt: null },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      select: { sortOrder: true },
+    })
+    : null;
   const row = await prisma.conversation.update({
     where: { id },
     data: {
       ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.archived === false ? { sortOrder: (firstActive?.sortOrder ?? 0) - 1 } : {}),
       ...(patch.agentProfileId !== undefined ? { agentProfileId: patch.agentProfileId } : {}),
       ...(patch.archived !== undefined
         ? { archivedAt: patch.archived ? new Date() : null }

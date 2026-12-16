@@ -19,6 +19,8 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
   const [actionError, setActionError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [reordering, setReordering] = useState(false);
+  const [draggedId, setDraggedId] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const fetchConversations = useCallback(({ limit, cursor }) => client.conversations.listPage({
     archived: showArchived,
@@ -48,12 +50,36 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
     setReloadKey(key => key + 1);
   }
 
+  async function handleReorder(id, targetId, position) {
+    if (reordering || id === targetId) return;
+    setActionError('');
+    setActionNotice('');
+    setReordering(true);
+    try {
+      await client.conversations.reorder(id, targetId, position);
+      setActionNotice('Orden de conversaciones guardado.');
+      setReloadKey(key => key + 1);
+    } catch (error) {
+      setActionError(error.message || 'No se pudo cambiar el orden.');
+    } finally {
+      setDraggedId(null);
+      setReordering(false);
+    }
+  }
+
+  function moveConversation(index, direction) {
+    const target = convs[index + direction];
+    if (!target) return;
+    void handleReorder(convs[index].id, target.id, direction < 0 ? 'before' : 'after');
+  }
+
   async function handleNew() {
     setActionError('');
     setActionNotice('');
     setBusyId('new');
     try {
       const conv = await client.conversations.create();
+      setReloadKey(key => key + 1);
       onSelect(conv.id);
     } catch (error) {
       setActionError(error.message || 'No se pudo crear la conversación.');
@@ -129,13 +155,32 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
         {loadState === 'ready' && convs.length === 0 && (
           <div className={styles.conversationListState}>{showArchived ? 'No hay conversaciones archivadas' : 'Sin conversaciones'}</div>
         )}
-        {loadState === 'ready' && convs.map(c => {
+        {loadState === 'ready' && convs.map((c, index) => {
           const title = c.title || 'Sin título';
           const activity = activityByConversation[c.id];
           const delegation = delegationByConversation[c.id];
           const delegationLabel = delegationLabels[delegation?.status];
           return (
-            <div key={c.id} className={`${styles.convItem} ${c.id === activeId ? styles.active : ''}`}>
+            <div
+              key={c.id}
+              className={`${styles.convItem} ${c.id === activeId ? styles.active : ''} ${draggedId === c.id ? styles.convDragging : ''}`}
+              draggable={!showArchived && !reordering}
+              onDragStart={event => {
+                setDraggedId(c.id);
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', c.id);
+              }}
+              onDragEnd={() => setDraggedId(null)}
+              onDragOver={event => { if (!showArchived && draggedId && draggedId !== c.id) event.preventDefault(); }}
+              onDrop={event => {
+                event.preventDefault();
+                const sourceId = event.dataTransfer.getData('text/plain') || draggedId;
+                const sourceIndex = convs.findIndex(conversation => conversation.id === sourceId);
+                if (sourceIndex >= 0 && sourceIndex !== index) {
+                  void handleReorder(sourceId, c.id, sourceIndex < index ? 'after' : 'before');
+                }
+              }}
+            >
               <button type="button" className={styles.convSelect} onClick={() => !showArchived && onSelect(c.id)} disabled={showArchived} title={showArchived ? `${title} · Restaurá para abrirla` : title} aria-current={c.id === activeId ? 'page' : undefined}>
                 <span className={styles.convTitle}>{title}</span>
                 {delegationLabel
@@ -143,6 +188,10 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
                   : activity && <span className={styles.convActivity} role="status" aria-label={`Agente ${activityLabels[activity] ?? 'en ejecución'}`} title={`Agente ${activityLabels[activity] ?? 'en ejecución'}`}><span className={styles.convActivityDot} aria-hidden="true" />{activityLabels[activity] ?? 'En curso'}</span>}
                 <span className={styles.convDate}>{fmtDate(c.updatedAt)}</span>
               </button>
+              {!showArchived && <div className={styles.reorderButtons} aria-label="Cambiar posición">
+                <button type="button" onClick={() => moveConversation(index, -1)} disabled={reordering || index === 0} aria-label={`Mover ${title} hacia arriba`} title="Mover arriba">↑</button>
+                <button type="button" onClick={() => moveConversation(index, 1)} disabled={reordering || index === convs.length - 1} aria-label={`Mover ${title} hacia abajo`} title="Mover abajo">↓</button>
+              </div>}
               {showArchived ? (
                 <button type="button" className={styles.archiveButton} onClick={() => handleRestore(c.id)} disabled={busyId === c.id} aria-label={busyId === c.id ? `Restaurando ${title}` : `Restaurar ${title}`} title={busyId === c.id ? `Restaurando ${title}` : `Restaurar ${title}`}><Icon name="restore" /></button>
               ) : (

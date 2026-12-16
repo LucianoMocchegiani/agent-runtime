@@ -23,6 +23,12 @@ test('conversation cursor round-trips its pagination key and scope', () => {
   assert.deepEqual(decodeConversationCursor(cursor, 'all'), cursorData);
 });
 
+test('manual-order cursors round-trip their numeric pagination key', () => {
+  const cursor = encodeConversationCursor({ sortOrder: 24, id: cursorData.id, scope: 'active' });
+  assert.deepEqual(decodeConversationCursor(cursor, 'active', true), { sortOrder: 24, id: cursorData.id });
+  assert.throws(() => decodeConversationCursor(cursor, 'active'), /cursor de conversaciones/);
+});
+
 test('conversation cursor cannot be reused with a different filter', () => {
   const cursor = encodeConversationCursor({ ...cursorData, scope: 'active' });
   assert.throws(() => decodeConversationCursor(cursor, 'archived'), /cursor de conversaciones/);
