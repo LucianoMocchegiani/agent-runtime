@@ -1,6 +1,6 @@
 # Perfiles de agente
 
-Un perfil es una configuración reutilizable propiedad de Runtime: modelo, prompt y límites del agente. Una conversación es el historial persistente que administra el módulo interno Memory. La conversación guarda `agentProfileId`; no guarda una copia de toda la configuración.
+Un perfil es una configuración reutilizable propiedad de Runtime: modelo, prompt, límites del agente y servidores MCP habilitados. Una conversación es el historial persistente que administra el módulo interno Memory. La conversación guarda `agentProfileId`; no guarda una copia de toda la configuración.
 
 ```text
 Perfil (Runtime) ─────┐
@@ -17,6 +17,18 @@ La asociación es una referencia sin FK entre esquemas. Runtime valida el perfil
 - `PATCH /v1/conversations/:id` acepta `agentProfileId` para cambiar la asignación. Enviar `null` restablece el perfil predeterminado vigente.
 - Los perfiles archivados no se ofrecen para nuevas asignaciones, pero se conservan para las conversaciones que ya los usan. Runtime puede resolverlos para esos hilos.
 - Un cambio en la configuración del perfil se aplica a los próximos turnos. Un turno en curso conserva la instantánea con la que comenzó.
+
+## MCP por perfil
+
+`config.mcpServers` es una lista opcional de nombres de servidores MCP definidos en la configuración global. Solo los servidores enumerados se conectan y sus herramientas se exponen en chat y voz; las rutas de aprobación también vuelven a validar contra ese conjunto. Usá `[]` para deshabilitar MCP en un perfil. Si se omite, se mantiene la compatibilidad con perfiles anteriores y se habilitan todos los MCP configurados.
+
+```json
+{
+  "config": {
+    "mcpServers": ["workspace", "jira"]
+  }
+}
+```
 
 ## Configuración de voz por perfil
 

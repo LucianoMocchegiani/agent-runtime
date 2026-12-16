@@ -11,6 +11,10 @@ config.ai.providers.openai = {
   models: { chat: ['gpt-test'], realtime: ['gpt-realtime'] },
   realtime: { voices: ['voice-test'] },
 };
+config.mcpConfig = {
+  work: { url: 'https://mcp.example.test', auth: null, headers: {}, optional: true },
+  personal: { url: 'https://mcp2.example.test', auth: null, headers: {}, optional: true },
+};
 
 function validProfileConfig(): Record<string, unknown> {
   return {
@@ -32,6 +36,22 @@ test('normaliza el nombre, los modelos y los ajustes separados de chat', () => {
   assert.equal(result.config.chat.contextTokenBudget, 10_000);
   assert.equal(result.config.chat.confirmUserOnlyTools, true);
   assert.equal(result.config.systemPrompt, 'system');
+});
+
+test('permite aislar los MCP por perfil y rechaza nombres no configurados', () => {
+  const result = validateAgentProfileInput('Perfil', chatModel, {
+    ...validProfileConfig(), mcpServers: ['work', 'work'],
+  });
+  assert.deepEqual(result.config.mcpServers, ['work']);
+  assert.deepEqual(validateAgentProfileInput('Perfil', chatModel, {
+    ...validProfileConfig(), mcpServers: [],
+  }).config.mcpServers, []);
+  assert.throws(() => validateAgentProfileInput('Perfil', chatModel, {
+    ...validProfileConfig(), mcpServers: ['missing'],
+  }), /nombres de servidores MCP configurados/);
+  assert.throws(() => validateAgentProfileInput('Perfil', chatModel, {
+    ...validProfileConfig(), mcpServers: 'work',
+  }), /nombres de servidores MCP configurados/);
 });
 
 test('userOnly approvals can be explicitly disabled per profile', () => {

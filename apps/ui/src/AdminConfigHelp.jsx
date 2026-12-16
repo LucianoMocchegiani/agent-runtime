@@ -2,11 +2,12 @@ import styles from './AdminConfigHelp.module.css';
 
 const guides = {
   Profiles: {
-    intro: 'Un perfil reúne el modelo y los parámetros de comportamiento del agente. Cada conversación usa el perfil que tiene asignado; el predeterminado se utiliza solo al crear chats nuevos. Editá systemPrompt en el campo multilínea; el editor JSON contiene el resto de name, model y config. Las credenciales de proveedores, MCP y embeddings se configuran en sus pestañas globales.',
+    intro: 'Un perfil reúne el modelo, los parámetros y los servidores MCP habilitados para el agente. Cada conversación usa el perfil que tiene asignado; el predeterminado se utiliza solo al crear chats nuevos. Editá systemPrompt en el campo multilínea; el editor JSON contiene el resto de name, model y config. Las credenciales de proveedores, MCP y embeddings se configuran en sus pestañas globales.',
     fields: [
       ['name', 'Nombre visible del perfil para identificarlo en la administración.'],
       ['model.chat / model.realtime', 'Modelos seleccionados para chat y voz Realtime. Chat usa el ID completo del proveedor (por ejemplo openai/gpt-4.1-mini); realtime usa un ID habilitado en el catálogo OpenAI. model.realtime es necesario para habilitar config.realtime.'],
       ['config.systemPrompt', 'Instrucción base multilínea compartida por chat y Realtime; admite hasta 100.000 caracteres. No incluyas secretos ni credenciales.'],
+      ['config.mcpServers', 'Lista de nombres de servidores definidos en MCP que este perfil puede usar, por ejemplo ["work", "jira"]. Usá [] para deshabilitar todos. Si se omite, se conserva el comportamiento anterior y el perfil puede usar todos los MCP configurados.'],
       ['config.chat.contextTokenBudget', 'Presupuesto de contexto de respaldo en tokens para modelos de chat sin una ventana declarada en Provider.'],
       ['config.chat.maxContextMessages', 'Máximo de mensajes anteriores de usuario/asistente que se incluyen al iniciar cada turno de chat.'],
       ['config.chat.maxOutputTokens / config.chat.reserveOutputTokens', 'Límite de generación y tokens reservados para la salida al seleccionar el historial del chat. Normalmente conviene que la reserva sea igual o mayor que el máximo.'],

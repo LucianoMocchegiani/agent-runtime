@@ -33,6 +33,8 @@ export type AgentProfileChatConfig = Pick<ChatConfig, 'contextTokenBudget' | 'ma
 export type AgentProfileConfig = {
   systemPrompt: string;
   chat: AgentProfileChatConfig;
+  /** MCP server names enabled for this profile; omitted keeps legacy all-MCP behavior. */
+  mcpServers?: string[];
   realtime?: AgentProfileRealtimeConfig;
 };
 /** Perfil persistido que fija modelos y parámetros de comportamiento para un hilo. */
