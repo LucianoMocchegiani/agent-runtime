@@ -17,6 +17,7 @@ type CacheEntry = {
 };
 
 const cache = new Map<string, CacheEntry>();
+const refreshRequests = new Map<string, Promise<{ accessToken: string; refreshToken: string }>>();
 
 function tokenCacheKey(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -121,6 +122,64 @@ export async function testAuthIntrospection(introspectUrl: string, mapping: Auth
 
   const parsed = parseIntrospectBody(body, mapping);
   return { userId: parsed.userId, email: parsed.email, name: parsed.name };
+}
+
+async function requestRefreshedTokens(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
+  if (!config.authRefreshUrl) throw new AuthServiceError(401, 'Authentication token expired');
+  let response: Response;
+  try {
+    response = await fetch(config.authRefreshUrl, {
+      method: 'POST',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+      signal: AbortSignal.timeout(AUTH_INTROSPECT_TIMEOUT_MS),
+    });
+  } catch {
+    throw new AuthServiceError(502, 'Auth refresh unavailable');
+  }
+  if (response.status === 401 || response.status === 403) throw new AuthServiceError(401, 'Refresh token was rejected');
+  if (!response.ok) throw new AuthServiceError(502, `Auth refresh failed with HTTP ${response.status}`);
+
+  let body: unknown;
+  try { body = await response.json(); } catch { throw new AuthServiceError(502, 'Auth refresh returned non-JSON'); }
+  const record = asRecord(body);
+  const accessToken = record && readString(record, 'accessToken');
+  const nextRefreshToken = record && readString(record, 'refreshToken');
+  if (!accessToken || !nextRefreshToken || /\s/.test(accessToken) || /\s/.test(nextRefreshToken)) {
+    throw new AuthServiceError(502, 'Auth refresh returned invalid tokens');
+  }
+  return { accessToken, refreshToken: nextRefreshToken };
+}
+
+// shortcut: coalesces refresh rotation only within one API process; use shared locking when running multiple replicas.
+export async function refreshAuthTokens(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
+  const pending = refreshRequests.get(refreshToken);
+  if (pending) return pending;
+  const request = requestRefreshedTokens(refreshToken);
+  refreshRequests.set(refreshToken, request);
+  try { return await request; }
+  finally { if (refreshRequests.get(refreshToken) === request) refreshRequests.delete(refreshToken); }
+}
+
+export async function resolveSessionPrincipal(
+  accessToken: string | null,
+  refreshToken: string | null,
+  onRefresh: (tokens: { accessToken: string; refreshToken: string }) => void,
+): Promise<{ principal: Principal; accessToken: string; refreshedTokens?: { accessToken: string; refreshToken: string } }> {
+  if (accessToken) {
+    try { return { principal: await resolvePrincipal(accessToken), accessToken }; }
+    catch (error) {
+      if (!(error instanceof AuthServiceError) || error.status !== 401 || !refreshToken) throw error;
+    }
+  } else if (!refreshToken) {
+    throw new AuthServiceError(401, 'Authentication session is missing');
+  }
+
+  if (!refreshToken) throw new AuthServiceError(401, 'Authentication session is missing');
+  const tokens = await refreshAuthTokens(refreshToken);
+  onRefresh(tokens);
+  return { principal: await resolvePrincipal(tokens.accessToken), accessToken: tokens.accessToken, refreshedTokens: tokens };
 }
 
 /**

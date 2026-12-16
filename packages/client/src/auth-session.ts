@@ -7,14 +7,14 @@ export type AuthSession = { authenticated: boolean };
 
 type SessionResponse = AuthSession & { error?: string; message?: string };
 
-async function requestSession(config: ClientConfig, method: 'GET' | 'POST' | 'DELETE', token?: string): Promise<AuthSession> {
+async function requestSession(config: ClientConfig, method: 'GET' | 'POST' | 'DELETE', tokens?: { token: string; refreshToken?: string }): Promise<AuthSession> {
   const res = await apiFetch(config, `${apiBaseUrl(config)}/auth/session`, {
     method,
     headers: {
       Accept: 'application/json',
-      ...(token ? { 'Content-Type': 'application/json' } : {}),
+      ...(tokens ? { 'Content-Type': 'application/json' } : {}),
     },
-    ...(token ? { body: JSON.stringify({ token }) } : {}),
+    ...(tokens ? { body: JSON.stringify(tokens) } : {}),
   });
   const data = await parseJson<SessionResponse>(res);
   if (!res.ok) {
@@ -29,7 +29,7 @@ export function createAuthSessionApi(config: ClientConfig) {
     /** Consulta si existe una sesión válida en la cookie HttpOnly. */
     get: (): Promise<AuthSession> => requestSession(config, 'GET'),
     /** Valida y guarda un Bearer en la cookie HttpOnly. */
-    set: (token: string): Promise<AuthSession> => requestSession(config, 'POST', token),
+    set: (token: string, refreshToken?: string): Promise<AuthSession> => requestSession(config, 'POST', { token, ...(refreshToken ? { refreshToken } : {}) }),
     /** Elimina la cookie de sesión. */
     clear: (): Promise<AuthSession> => requestSession(config, 'DELETE'),
   };

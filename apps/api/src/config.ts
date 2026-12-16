@@ -138,6 +138,7 @@ export type ChatConfig = {
   mcpConfig: McpConfig;
   /** Null deshabilita la introspección y deja las rutas en modo público/anónimo. */
   authIntrospectUrl: string | null;
+  authRefreshUrl: string | null;
   authMapping: AuthMapping;
   ai: AiConfig;
   corsOrigins: string[];
@@ -166,6 +167,7 @@ export const config: ChatConfig = {
   port: parsePort(process.env.PORT),
   mcpConfig: {},
   authIntrospectUrl: null,
+  authRefreshUrl: null,
   authMapping: { userId: 'userId', email: null, name: null },
   ai: { providers: {} },
   corsOrigins: parseOrigins(process.env.CORS_ORIGIN),

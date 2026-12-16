@@ -2,6 +2,7 @@ import type { AuthMapping } from '../config.js';
 
 export type AuthSettings = {
   authIntrospectUrl: string | null;
+  authRefreshUrl: string | null;
   authMapping: AuthMapping;
 };
 
@@ -24,8 +25,19 @@ export function validateAuthSettings(value: unknown): AuthSettings {
     if (!['http:', 'https:'].includes(url.protocol)) throw new Error('authIntrospectUrl must use HTTP or HTTPS');
   }
 
+  const rawRefreshUrl = input.authRefreshUrl;
+  if (rawRefreshUrl !== undefined && rawRefreshUrl !== null && typeof rawRefreshUrl !== 'string') {
+    throw new Error('authRefreshUrl must be a string or null');
+  }
+  const authRefreshUrl = typeof rawRefreshUrl === 'string' && rawRefreshUrl.trim() ? rawRefreshUrl.trim() : null;
+  if (authRefreshUrl) {
+    let url: URL;
+    try { url = new URL(authRefreshUrl); } catch { throw new Error('Invalid authRefreshUrl'); }
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('authRefreshUrl must be an HTTP or HTTPS URL without credentials');
+  }
+
   const rawMapping = input.authMapping;
-  if (rawMapping === undefined) return { authIntrospectUrl, authMapping: { ...DEFAULT_AUTH_MAPPING } };
+  if (rawMapping === undefined) return { authIntrospectUrl, authRefreshUrl, authMapping: { ...DEFAULT_AUTH_MAPPING } };
   if (!rawMapping || typeof rawMapping !== 'object' || Array.isArray(rawMapping)) {
     throw new Error('authMapping must be an object');
   }
@@ -40,6 +52,7 @@ export function validateAuthSettings(value: unknown): AuthSettings {
   }
   return {
     authIntrospectUrl,
+    authRefreshUrl,
     authMapping: {
       userId: mapping.userId.trim(),
       email: typeof mapping.email === 'string' ? mapping.email.trim() : null,

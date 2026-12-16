@@ -7,6 +7,7 @@ export default function IdentitySettings({ onBack, onBearerChange }) {
   const [isConfigured, setIsConfigured] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [tokenDraft, setTokenDraft] = useState('');
+  const [refreshTokenDraft, setRefreshTokenDraft] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -23,12 +24,14 @@ export default function IdentitySettings({ onBack, onBearerChange }) {
     event.preventDefault();
     setNotice('');
     setError('');
+    const hasRefreshToken = Boolean(refreshTokenDraft.trim());
     try {
-      await setStoredBearerToken(tokenDraft);
+      await setStoredBearerToken(tokenDraft, refreshTokenDraft);
       setTokenDraft('');
+      setRefreshTokenDraft('');
       setIsConfigured(true);
       onBearerChange?.();
-      setNotice('Bearer validado y guardado en una cookie HttpOnly. Las próximas solicitudes usarán esta identidad.');
+      setNotice(hasRefreshToken ? 'Access y refresh token validados/guardados en cookies HttpOnly; la renovación será automática.' : 'Bearer validado y guardado en una cookie HttpOnly. Sin refresh token, tendrás que volver a iniciar sesión al vencer.');
     } catch (saveError) {
       setError(saveError.message || 'No se pudo guardar el Bearer.');
     }
@@ -40,6 +43,7 @@ export default function IdentitySettings({ onBack, onBearerChange }) {
     try {
       await clearStoredBearerToken();
       setTokenDraft('');
+      setRefreshTokenDraft('');
       setIsConfigured(false);
       onBearerChange?.();
       setNotice('Sesión cerrada. Las próximas solicitudes usarán el acceso anónimo.');
@@ -54,7 +58,7 @@ export default function IdentitySettings({ onBack, onBearerChange }) {
         <div>
           <p className={sharedStyles.pageEyebrow}>SESIÓN</p>
           <h1>Identidad de acceso</h1>
-          <p className={styles.intro}>Usá un Bearer obtenido al iniciar sesión en el producto huésped, por ejemplo workspace-mcp. Agent Runtime lo validará y lo guardará en una cookie HttpOnly.</p>
+          <p className={styles.intro}>Usá el access token y, si el proveedor lo admite, su refresh token. Agent Runtime los guardará en cookies HttpOnly y renovará la sesión cuando venza el access token.</p>
         </div>
         <button type="button" className={sharedStyles.secondaryButton} onClick={onBack}>Volver al chat</button>
       </header>
@@ -67,7 +71,7 @@ export default function IdentitySettings({ onBack, onBearerChange }) {
         </p>
         <p className={styles.help}>
           {isConfigured
-            ? 'El token no se guarda en Web Storage ni queda accesible para JavaScript; el navegador lo envía automáticamente en una cookie HttpOnly.'
+            ? 'Los tokens no se guardan en Web Storage ni quedan accesibles para JavaScript; el navegador los envía automáticamente en cookies HttpOnly.'
             : 'Sin un Bearer configurado, la UI conserva el acceso anónimo actual.'}
         </p>
 
@@ -86,7 +90,22 @@ export default function IdentitySettings({ onBack, onBearerChange }) {
               aria-describedby="identity-token-help"
             />
           </label>
-          <p id="identity-token-help" className={styles.help}>El token se envía una vez al Runtime por HTTPS, se valida contra la introspección configurada y se devuelve únicamente como cookie HttpOnly; nunca se devuelve en la respuesta JSON.</p>
+          <label className={sharedStyles.field} htmlFor="runtime-refresh-token">
+            Refresh token (opcional)
+            <input
+              id="runtime-refresh-token"
+              type="password"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck="false"
+              value={refreshTokenDraft}
+              onChange={event => setRefreshTokenDraft(event.target.value)}
+              placeholder="Pegá el refresh token del proveedor"
+              aria-describedby="identity-refresh-help"
+            />
+          </label>
+          <p id="identity-token-help" className={styles.help}>El access token se envía una vez al Runtime por HTTPS, se valida contra la introspección configurada y se guarda únicamente en una cookie HttpOnly.</p>
+          <p id="identity-refresh-help" className={styles.help}>Para renovación automática, configurá authRefreshUrl en Administración → Auth y pegá el refresh token rotativo del mismo login. Se guarda solo en otra cookie HttpOnly y se reemplaza al renovar.</p>
           <p className={styles.help}>Los Bearer opacos solo se aceptan si hay una URL de introspección configurada en Administración → Auth. Sin esa configuración, las solicitudes con este token responden 401; para usar el modo público, borrá la sesión y usá el acceso anónimo.</p>
           <div className={styles.actions}>
             {isConfigured && <button type="button" className={styles.clearButton} onClick={() => void clearToken()}>Cerrar sesión y usar anónimo</button>}
