@@ -92,6 +92,10 @@ export function getRuntimeSettings(profile?: Pick<AgentProfile, 'model' | 'confi
   if (profile) {
     const profileConfig = structuredClone(profile.config);
     current.chatSystemPrompt = profileConfig.systemPrompt;
+    if (profileConfig.mcpServers) {
+      const allowed = new Set(profileConfig.mcpServers);
+      current.mcpConfig = Object.fromEntries(Object.entries(current.mcpConfig).filter(([name]) => allowed.has(name)));
+    }
     Object.assign(current, profileConfig.chat);
   }
   return current;
