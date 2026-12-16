@@ -23,9 +23,11 @@ export async function getAuthSession() {
   return requestSession(() => client.authSession.get());
 }
 
-export async function setStoredBearerToken(value) {
+export async function setStoredBearerToken(value, refreshValue = '') {
   const token = normalizeBearerToken(value);
-  return requestSession(() => client.authSession.set(token));
+  const refreshToken = String(refreshValue ?? '').trim();
+  if (/\s/.test(refreshToken)) throw new Error('El refresh token no puede contener espacios ni saltos de línea.');
+  return requestSession(() => client.authSession.set(token, refreshToken || undefined));
 }
 
 export async function clearStoredBearerToken() {

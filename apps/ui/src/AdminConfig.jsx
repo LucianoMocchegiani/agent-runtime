@@ -20,7 +20,7 @@ function editableProfile(profile) {
 function tabValue(config, tab) {
   if (tab === 'Providers') return { providers: config.ai.providers };
   if (tab === 'Embeddings') return config.embeddingConfig ?? { model: '' };
-  if (tab === 'Auth') return { authIntrospectUrl: config.authIntrospectUrl, authMapping: config.authMapping };
+  if (tab === 'Auth') return { authIntrospectUrl: config.authIntrospectUrl, authRefreshUrl: config.authRefreshUrl, authMapping: config.authMapping };
   return config.mcpConfig;
 }
 
@@ -105,6 +105,7 @@ export default function AdminConfig({ onBack }) {
     else if (name === 'Embeddings') target.embeddingConfig = value?.model?.trim() ? { model: value.model.trim() } : null;
     else if (name === 'Auth') {
       target.authIntrospectUrl = value.authIntrospectUrl;
+      target.authRefreshUrl = value.authRefreshUrl;
       target.authMapping = value.authMapping;
     } else target.mcpConfig = value;
   }

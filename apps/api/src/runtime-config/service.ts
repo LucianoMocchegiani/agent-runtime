@@ -38,6 +38,7 @@ function currentSettings(): RuntimeSettings {
     ai: config.ai,
     mcpConfig: config.mcpConfig,
     authIntrospectUrl: config.authIntrospectUrl,
+    authRefreshUrl: config.authRefreshUrl,
     authMapping: config.authMapping,
     chatSystemPrompt: config.chatSystemPrompt,
     contextTokenBudget: config.contextTokenBudget,
@@ -55,6 +56,7 @@ function currentSettings(): RuntimeSettings {
 
 function authSettingsChanged(next: RuntimeSettings): boolean {
   return config.authIntrospectUrl !== next.authIntrospectUrl
+    || config.authRefreshUrl !== next.authRefreshUrl
     || JSON.stringify(config.authMapping) !== JSON.stringify(next.authMapping);
 }
 

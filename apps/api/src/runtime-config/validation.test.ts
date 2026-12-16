@@ -137,12 +137,15 @@ test('normaliza autenticación por defecto y admite introspección HTTP', () => 
   const value = validSettings();
   const normalized = validateRuntimeSettings(value);
   assert.equal(normalized.authIntrospectUrl, null);
+  assert.equal(normalized.authRefreshUrl, null);
   assert.deepEqual(normalized.authMapping, { userId: 'userId', email: null, name: null });
 
   value.authIntrospectUrl = ' http://auth.example.test/me ';
+  value.authRefreshUrl = ' https://auth.example.test/refresh ';
   value.authMapping = { userId: ' sub ', email: null, name: ' displayName ' };
   const withAuth = validateRuntimeSettings(value);
   assert.equal(withAuth.authIntrospectUrl, 'http://auth.example.test/me');
+  assert.equal(withAuth.authRefreshUrl, 'https://auth.example.test/refresh');
   assert.deepEqual(withAuth.authMapping, { userId: 'sub', email: null, name: 'displayName' });
 });
 
@@ -150,6 +153,10 @@ test('rechaza URL o mapeo de identidad inválidos', () => {
   const invalidProtocol = validSettings();
   invalidProtocol.authIntrospectUrl = 'ftp://auth.example.test/me';
   assert.throws(() => validateRuntimeSettings(invalidProtocol), /HTTP or HTTPS/);
+
+  const invalidRefreshUrl = validSettings();
+  invalidRefreshUrl.authRefreshUrl = 'https://user:pass@auth.example.test/refresh';
+  assert.throws(() => validateRuntimeSettings(invalidRefreshUrl), /without credentials/);
 
   const invalidMapping = validSettings();
   invalidMapping.authMapping = { userId: '  ', email: null, name: null };

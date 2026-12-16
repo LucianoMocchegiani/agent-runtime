@@ -1,10 +1,10 @@
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
-import { getCookie } from 'hono/cookie';
+import { getCookie, setCookie } from 'hono/cookie';
 import { randomUUID } from 'node:crypto';
-import type { AppEnv, Principal } from './contracts.js';
-import { AuthServiceError, resolvePrincipal } from './service.js';
-import { ANONYMOUS_TOKEN_PREFIX, ACCESS_COOKIE_NAME } from './constants.js';
+import type { AppEnv } from './contracts.js';
+import { AuthServiceError, resolveSessionPrincipal } from './service.js';
+import { ANONYMOUS_TOKEN_PREFIX, ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME } from './constants.js';
 import { config } from '../config.js';
 import { isTrustedBrowserRequest } from './csrf.js';
 
@@ -26,6 +26,12 @@ function isAnonToken(value: string): boolean {
 
 function stripAnonPrefix(value: string): string {
   return value.slice(ANONYMOUS_TOKEN_PREFIX.length);
+}
+
+function setSessionCookies(c: Parameters<typeof setCookie>[0], tokens: { accessToken: string; refreshToken: string }): void {
+  const options = { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'Lax' as const, path: '/' };
+  setCookie(c, ACCESS_COOKIE_NAME, tokens.accessToken, options);
+  setCookie(c, REFRESH_COOKIE_NAME, tokens.refreshToken, options);
 }
 
 function parseMcpAuth(header: string | undefined): Record<string, string> | null {
@@ -51,10 +57,10 @@ export const requirePrincipal = createMiddleware<AppEnv>(async (c, next) => {
   }
   const bearer = readBearer(c.req.header('Authorization'));
   const cookieToken = getCookie(c, ACCESS_COOKIE_NAME) ?? null;
-  // La cookie segura de sesión reemplaza el UUID anónimo del cliente, pero un Bearer
-  // explícito no anónimo sigue teniendo precedencia para integraciones/API clients.
-  const token = bearer && !isAnonToken(bearer) ? bearer : cookieToken ?? bearer;
-  const usesCookieToken = cookieToken !== null && (!bearer || isAnonToken(bearer));
+  const refreshCookie = getCookie(c, REFRESH_COOKIE_NAME) ?? null;
+  // La cookie de sesión reemplaza el UUID anónimo; los Bearers explícitos conservan precedencia.
+  const usesCookieToken = (!bearer || isAnonToken(bearer)) && (cookieToken !== null || refreshCookie !== null);
+  const token = usesCookieToken ? cookieToken : bearer ?? cookieToken;
   if (usesCookieToken && !isTrustedBrowserRequest(c.req.raw)) {
     throw new HTTPException(403, { message: 'Untrusted origin for cookie-authenticated request' });
   }
@@ -73,14 +79,12 @@ export const requirePrincipal = createMiddleware<AppEnv>(async (c, next) => {
     return;
   }
 
-  // Sin introspección, un Bearer opaco no se puede validar. Rechazarlo explícitamente
-  // evita que la petición continúe con una identidad anónima distinta a la esperada.
-  if (!config.authIntrospectUrl && token) {
+  // Sin introspección no se puede validar una identidad vinculada a una cookie o Bearer opaco.
+  if (!config.authIntrospectUrl && (token || usesCookieToken)) {
     throw new HTTPException(401, { message: 'Bearer authentication is not configured' });
   }
 
-  // En modo público se permiten solicitudes sin Bearer, con identidad anónima por petición.
-  if (!config.authIntrospectUrl) {
+  if (!config.authIntrospectUrl || (!token && !refreshCookie)) {
     const sessionId = randomUUID();
     c.set('principal', { userId: sessionId, email: null, name: null });
     c.set('accessToken', '');
@@ -89,30 +93,14 @@ export const requirePrincipal = createMiddleware<AppEnv>(async (c, next) => {
     return;
   }
 
-  if (!token) {
-    const sessionId = randomUUID();
-    const principal = {
-      userId: sessionId,
-      email: null,
-      name: null,
-    };
-    c.set('principal', principal);
-    c.set('accessToken', '');
-    c.set('mcpAuth', parseMcpAuth(c.req.header('X-MCP-Auth')));
-    await next();
-    return;
-  }
-
-  let principal: Principal;
   try {
-    principal = await resolvePrincipal(token);
+    const session = await resolveSessionPrincipal(token, usesCookieToken ? refreshCookie : null, (tokens) => setSessionCookies(c, tokens));
+    c.set('principal', session.principal);
+    c.set('accessToken', session.accessToken);
   } catch (error) {
     if (error instanceof AuthServiceError) throw new HTTPException(error.status, { message: error.message });
     throw error;
   }
-
-  c.set('principal', principal);
-  c.set('accessToken', token);
   c.set('mcpAuth', parseMcpAuth(c.req.header('X-MCP-Auth')));
   await next();
 });
