@@ -1,4 +1,4 @@
-import type { AgentProfileWrite } from './contracts.js';
+import { AGENT_PROFILE_SCOPES, type AgentProfileWrite } from './contracts.js';
 import { config } from '../config.js';
 import {
   AGENT_PROFILE_CHAT_CONFIG_FIELDS,
@@ -55,7 +55,7 @@ export function validateAgentProfileInput(name: unknown, rawModel: unknown, rawC
   }
 
   if (!record(rawConfig)) throw new Error('config debe ser un objeto');
-  const unsupportedConfigFields = Object.keys(rawConfig).filter((field) => !['systemPrompt', 'chat', 'mcpServers', 'realtime'].includes(field));
+  const unsupportedConfigFields = Object.keys(rawConfig).filter((field) => !['systemPrompt', 'chat', 'mcpServers', 'allowedScopes', 'realtime'].includes(field));
   if (unsupportedConfigFields.length) throw new Error(`config contiene campos no admitidos: ${unsupportedConfigFields.join(', ')}`);
   if (typeof rawConfig.systemPrompt !== 'string' || rawConfig.systemPrompt.length > AGENT_PROFILE_PROMPT_MAX_LENGTH) {
     throw new Error(`config.systemPrompt debe ser un string de hasta ${AGENT_PROFILE_PROMPT_MAX_LENGTH} caracteres`);
@@ -66,6 +66,13 @@ export function validateAgentProfileInput(name: unknown, rawModel: unknown, rawC
       throw new Error('config.mcpServers debe contener nombres de servidores MCP configurados');
     }
     mcpServers = [...new Set(rawConfig.mcpServers)];
+  }
+  let allowedScopes: AgentProfileWrite['config']['allowedScopes'];
+  if (Object.hasOwn(rawConfig, 'allowedScopes')) {
+    if (!Array.isArray(rawConfig.allowedScopes) || rawConfig.allowedScopes.some((scope) => !AGENT_PROFILE_SCOPES.includes(scope as (typeof AGENT_PROFILE_SCOPES)[number]))) {
+      throw new Error('config.allowedScopes debe contener solo admin, user-auth o user-anon');
+    }
+    allowedScopes = [...new Set(rawConfig.allowedScopes as NonNullable<AgentProfileWrite['config']['allowedScopes']>)];
   }
 
   if (!record(rawConfig.chat)) throw new Error('config.chat debe ser un objeto');
@@ -171,6 +178,7 @@ export function validateAgentProfileInput(name: unknown, rawModel: unknown, rawC
       systemPrompt: rawConfig.systemPrompt,
       chat: Object.fromEntries(AGENT_PROFILE_CHAT_CONFIG_FIELDS.map((field) => [field, chat[field]])) as AgentProfileWrite['config']['chat'],
       ...(Object.hasOwn(rawConfig, 'mcpServers') ? { mcpServers: mcpServers ?? [] } : {}),
+      ...(Object.hasOwn(rawConfig, 'allowedScopes') ? { allowedScopes: allowedScopes ?? [] } : {}),
       ...(realtimeConfig ? { realtime: realtimeConfig } : {}),
     },
   };

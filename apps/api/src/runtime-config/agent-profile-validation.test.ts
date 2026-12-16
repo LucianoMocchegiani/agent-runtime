@@ -54,6 +54,21 @@ test('permite aislar los MCP por perfil y rechaza nombres no configurados', () =
   }), /nombres de servidores MCP configurados/);
 });
 
+test('validates and normalizes profile access scopes', () => {
+  assert.deepEqual(validateAgentProfileInput('Perfil', chatModel, {
+    ...validProfileConfig(), allowedScopes: ['admin', 'user-anon', 'admin'],
+  }).config.allowedScopes, ['admin', 'user-anon']);
+  assert.deepEqual(validateAgentProfileInput('Perfil', chatModel, {
+    ...validProfileConfig(), allowedScopes: [],
+  }).config.allowedScopes, []);
+  assert.throws(() => validateAgentProfileInput('Perfil', chatModel, {
+    ...validProfileConfig(), allowedScopes: ['owner'],
+  }), /config.allowedScopes/);
+  assert.throws(() => validateAgentProfileInput('Perfil', chatModel, {
+    ...validProfileConfig(), allowedScopes: 'admin',
+  }), /config.allowedScopes/);
+});
+
 test('userOnly approvals can be explicitly disabled per profile', () => {
   const value = validProfileConfig();
   (value.chat as Record<string, unknown>).confirmUserOnlyTools = false;

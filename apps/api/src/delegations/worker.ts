@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { acquireConversationTurn } from '../agent/turn/lock.js';
 import { getConversation } from '../conversations/service.js';
 import { getAgentProfile } from '../runtime-config/agent-profiles.js';
+import { canPrincipalSelectAgentProfile } from '../runtime-config/agent-profile-access.js';
 import { resolveModel } from '../llm/provider.js';
 import { streamAgentTurn } from '../agent/turn/run.js';
 import { delegationEncryptionEnabled, openDelegationPayload } from './payload.js';
@@ -82,6 +83,7 @@ async function processJob(job: DelegationJob, workerId: string): Promise<void> {
     }
     const profile = await getAgentProfile(conversation.agentProfileId, true);
     if (!profile) throw new Error('profile_unavailable');
+    if (!await canPrincipalSelectAgentProfile(profile, payload.accessToken, payload.principal.userId)) throw new Error('profile_forbidden');
     const model = resolveModel(profile.model.chat, profile.config.chat.contextTokenBudget);
     if (!model) throw new Error('model_unavailable');
 

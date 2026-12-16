@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import {
   CONVERSATION_LIST_DEFAULT_LIMIT,
   CONVERSATION_LIST_MAX_LIMIT,
@@ -6,7 +6,9 @@ import {
 } from './constants.js';
 import { HTTPException } from 'hono/http-exception';
 import type { AppEnv } from '../auth/contracts.js';
-import { getAgentProfile, getNewChatDefaultAgentProfile } from '../runtime-config/agent-profiles.js';
+import { getAgentProfile, getNewChatDefaultProfileId, listAgentProfiles } from '../runtime-config/agent-profiles.js';
+import { canPrincipalSelectAgentProfile, resolveAgentProfileScope, selectDefaultAgentProfile } from '../runtime-config/agent-profile-access.js';
+import type { AgentProfile } from '../runtime-config/contracts.js';
 import { requireConversationId } from './ids.js';
 import { decodeOptionalConversationCursor, encodeConversationCursor } from './cursor.js';
 import { readJsonBody } from '../http/request-body.js';
@@ -25,6 +27,19 @@ function asRecord(value: unknown): Record<string, unknown> {
     throw new HTTPException(400, { message: 'Body must be a JSON object' });
   }
   return value as Record<string, unknown>;
+}
+
+async function defaultProfileForRequest(c: Context<AppEnv>) {
+  const scope = await resolveAgentProfileScope(c.get('accessToken'), c.get('principal').userId);
+  const selected = selectDefaultAgentProfile(await listAgentProfiles(), await getNewChatDefaultProfileId(), scope);
+  if (!selected) throw new HTTPException(403, { message: 'No hay perfiles disponibles para este tipo de usuario.' });
+  return selected;
+}
+
+async function ensureProfileSelectable(c: Context<AppEnv>, profile: AgentProfile) {
+  if (!await canPrincipalSelectAgentProfile(profile, c.get('accessToken'), c.get('principal').userId)) {
+    throw new HTTPException(403, { message: 'No tenés permiso para usar este perfil.' });
+  }
 }
 
 /**
@@ -71,10 +86,11 @@ conversationRoutes.post('/', async (c) => {
   const title = parseTitleInput(body.title);
   let profileId: string;
   if (body.agentProfileId === undefined || body.agentProfileId === null) {
-    profileId = (await getNewChatDefaultAgentProfile()).id;
+    profileId = (await defaultProfileForRequest(c)).id;
   } else if (typeof body.agentProfileId === 'string' && body.agentProfileId.trim()) {
     const profile = await getAgentProfile(body.agentProfileId.trim());
     if (!profile) throw new HTTPException(400, { message: 'El perfil seleccionado no existe o está archivado.' });
+    await ensureProfileSelectable(c, profile);
     profileId = profile.id;
   } else {
     throw new HTTPException(400, { message: 'agentProfileId debe ser un identificador de perfil.' });
@@ -110,13 +126,14 @@ conversationRoutes.patch('/:id', async (c) => {
   const title = parseTitleInput(body.title);
   let agentProfileId: string | undefined;
   if (body.agentProfileId === null) {
-    agentProfileId = (await getNewChatDefaultAgentProfile()).id;
+    agentProfileId = (await defaultProfileForRequest(c)).id;
   } else if (body.agentProfileId !== undefined) {
     if (typeof body.agentProfileId !== 'string' || !body.agentProfileId.trim()) {
       throw new HTTPException(400, { message: 'agentProfileId debe ser un identificador de perfil.' });
     }
     const profile = await getAgentProfile(body.agentProfileId.trim());
     if (!profile) throw new HTTPException(400, { message: 'El perfil seleccionado no existe o está archivado.' });
+    await ensureProfileSelectable(c, profile);
     agentProfileId = profile.id;
   }
   let archived: boolean | undefined;
