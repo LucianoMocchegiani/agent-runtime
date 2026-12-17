@@ -69,6 +69,9 @@ export const requirePrincipal = createMiddleware<AppEnv>(async (c, next) => {
     const sessionId = stripAnonPrefix(token);
     const principal = {
       userId: sessionId,
+      aiQuotaScopeId: sessionId,
+      aiQuotaTokenLimit: null,
+      aiQuotaPeriod: null,
       email: null,
       name: null,
     };
@@ -86,7 +89,7 @@ export const requirePrincipal = createMiddleware<AppEnv>(async (c, next) => {
 
   if (!config.authIntrospectUrl || (!token && !refreshCookie)) {
     const sessionId = randomUUID();
-    c.set('principal', { userId: sessionId, email: null, name: null });
+    c.set('principal', { userId: sessionId, aiQuotaScopeId: sessionId, aiQuotaTokenLimit: null, aiQuotaPeriod: null, email: null, name: null });
     c.set('accessToken', '');
     c.set('mcpAuth', parseMcpAuth(c.req.header('X-MCP-Auth')));
     await next();

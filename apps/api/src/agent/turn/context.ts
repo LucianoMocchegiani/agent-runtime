@@ -1,4 +1,7 @@
 import { generateText, type ModelMessage, type Tool } from 'ai';
+import { HTTPException } from 'hono/http-exception';
+import type { Principal } from '../../auth/contracts.js';
+import { estimatePromptTokens, releaseAiModelCall, reserveAiModelCall, settleAiModelCall } from '../../ai-usage/quota.js';
 import type { GetContextResult, MessageDto } from '../../messages/contracts.js';
 import type { UserPreferenceDto } from '../../preferences/contracts.js';
 import type { ConversationObjective } from '../../conversation-objectives/persistence.js';
@@ -44,6 +47,8 @@ async function compactOmittedMessages(
   model: ResolvedModel,
   conversationId: string,
   userId: string,
+  principal: Principal,
+  turnId: string,
   context: GetContextResult,
   omittedRows: MessageDto[],
   runtimeSettings: ContextRuntimeSettings,
@@ -70,13 +75,20 @@ async function compactOmittedMessages(
     transcriptLength = nextLength;
   }
   const transcript = transcriptParts.join('\n');
+  const system = 'Actualizá un resumen muy breve y fiel de la conversación (priorizá hechos duraderos, preferencias, decisiones y pendientes; omití intercambios rutinarios y resultados de tools que no aporten). No inventes datos; si ya hay un resumen, integralo sin repetirlo. Para detalles profundos, se pueden recuperar los mensajes originales mediante memory search.';
+  const prompt = `${context.summary ? `Resumen anterior:\n${context.summary}\n\n` : ''}Mensajes nuevos para incorporar:\n${transcript}`;
+  let reservation;
+  let settled = false;
   try {
-    const { text } = await generateText({
-      model: model.languageModel,
+    reservation = await reserveAiModelCall({
+      principal, turnId, model: model.id,
+      estimatedInputTokens: estimatePromptTokens({ system, prompt }),
       maxOutputTokens: runtimeSettings.summaryTokenBudget,
-      system: 'Actualizá un resumen muy breve y fiel de la conversación (priorizá hechos duraderos, preferencias, decisiones y pendientes; omití intercambios rutinarios y resultados de tools que no aporten). No inventes datos; si ya hay un resumen, integralo sin repetirlo. Para detalles profundos, se pueden recuperar los mensajes originales mediante memory search.',
-      prompt: `${context.summary ? `Resumen anterior:\n${context.summary}\n\n` : ''}Mensajes nuevos para incorporar:\n${transcript}`,
     });
+    const result = await generateText({ model: model.languageModel, maxOutputTokens: runtimeSettings.summaryTokenBudget, system, prompt });
+    await settleAiModelCall(reservation, result.usage);
+    settled = true;
+    const { text } = result;
     const summary = text.trim();
     const lastRow = transcriptRows.at(-1);
     if (!summary || !lastRow) return context.summary;
@@ -90,6 +102,8 @@ async function compactOmittedMessages(
     });
     return saved ? summary : context.summary;
   } catch (error) {
+    if (reservation && !settled) await releaseAiModelCall(reservation).catch(() => undefined);
+    if (error instanceof HTTPException && (error.status === 429 || error.status === 503)) throw error;
     console.warn('No se pudo actualizar el resumen persistente de la conversación.', error);
     return context.summary;
   }
@@ -117,6 +131,8 @@ export async function prepareTurnContext(params: {
   model: ResolvedModel;
   conversationId: string;
   userId: string;
+  principal: Principal;
+  turnId: string;
   userText: string;
   context: GetContextResult;
   objective: ConversationObjective | null;
@@ -135,6 +151,8 @@ export async function prepareTurnContext(params: {
     model,
     conversationId,
     userId,
+    principal,
+    turnId,
     userText,
     context,
     objective,
@@ -184,6 +202,8 @@ export async function prepareTurnContext(params: {
       model,
       conversationId,
       userId,
+      principal,
+      turnId,
       context,
       selection.omittedRows,
       runtimeSettings,

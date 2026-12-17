@@ -15,6 +15,7 @@ import {
 } from './constants.js';
 import { HTTPException } from 'hono/http-exception';
 import { streamAgentTurn } from '../agent/turn/run.js';
+import { assertAiQuotaAvailable } from '../ai-usage/quota.js';
 import type { AppEnv } from '../auth/contracts.js';
 import { listMessages, editMessageAndTruncate } from './persistence.js';
 import { requireConversationId } from '../conversations/ids.js';
@@ -209,6 +210,7 @@ messageRoutes.post('/:messageId/edit', async (c) => {
   if (!model) throw new HTTPException(503, { message: profile.model.chat ? 'El modelo del perfil no está habilitado.' : 'Configurá un modelo en el primer perfil activo para habilitar el chat.' });
 
   const principal = c.get('principal');
+  await assertAiQuotaAvailable(principal);
   let turnLease;
   try {
     turnLease = await acquireConversationTurn(principal.userId, id);
@@ -298,6 +300,7 @@ messageRoutes.post('/', async (c) => {
   const model = resolveModel(profile.model.chat, profile.config.chat.contextTokenBudget);
   if (!model) throw new HTTPException(503, { message: profile.model.chat ? 'El modelo del perfil no está habilitado.' : 'Configurá un modelo en el primer perfil activo para habilitar el chat.' });
   const principal = c.get('principal');
+  await assertAiQuotaAvailable(principal);
   let turnLease;
   try {
     turnLease = await acquireConversationTurn(principal.userId, id);

@@ -76,6 +76,9 @@ export type AuthMapping = {
   userId: string;
   email: string | null;
   name: string | null;
+  aiQuotaScopeId: string | null;
+  aiQuotaTokenLimit: string | null;
+  aiQuotaPeriod: string | null;
 };
 
 /** Cliente OAuth configurado manualmente o registrado dinámicamente para un servidor MCP. */
@@ -168,7 +171,7 @@ export const config: ChatConfig = {
   mcpConfig: {},
   authIntrospectUrl: null,
   authRefreshUrl: null,
-  authMapping: { userId: 'userId', email: null, name: null },
+  authMapping: { userId: 'userId', email: null, name: null, aiQuotaScopeId: null, aiQuotaTokenLimit: null, aiQuotaPeriod: null },
   ai: { providers: {} },
   corsOrigins: parseOrigins(process.env.CORS_ORIGIN),
   corsAppDomain: process.env.CORS_APP_DOMAIN?.trim().toLowerCase() || null,

@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
+import { assertAiQuotaAvailable } from '../../ai-usage/quota.js';
 import { getRuntimeSettings, type AgentProfile } from '../../runtime-config/service.js';
 import type { ResolvedModel } from '../../llm/provider.js';
 import { applyAutomaticTitle } from '../../conversations/persistence.js';
@@ -31,6 +33,8 @@ export async function streamAgentTurn(
   const failMessage = 'El asistente no está disponible.';
   // El turno conserva una configuración coherente incluso si otra versión se publica mientras corre.
   const runtimeSettings = getRuntimeSettings(agentProfile);
+  const turnId = options.turnId ?? randomUUID();
+  await assertAiQuotaAvailable(principal);
   const isDelegation = options.isDelegation === true;
   const turnSystemPrompt = delegationEncryptionEnabled()
     ? `${runtimeSettings.chatSystemPrompt}\n\nDelegaciones: solo usá delegate_to_conversation cuando el usuario haya pedido explícitamente delegar trabajo a otro hilo. Nunca elijas ni delegues tareas por iniciativa propia. No interpretes la mera disponibilidad de la herramienta como autorización.`
@@ -81,6 +85,8 @@ export async function streamAgentTurn(
       model,
       conversationId,
       userId: principal.userId,
+      principal,
+      turnId,
       userText,
       context,
       objective,
@@ -94,13 +100,14 @@ export async function streamAgentTurn(
     return await streamPreparedAgentTurn({
       conversationId,
       userId: principal.userId,
+      principal,
       model,
       registry,
       runtimeSettings,
       tools,
       userOnlyToolNames,
       abortSignal,
-      turnId: options.turnId,
+      turnId,
       ...preparedContext,
     });
   } catch (error) {
@@ -109,7 +116,7 @@ export async function streamAgentTurn(
     if (error instanceof HTTPException) throw error;
     console.error('[turn-preparation-error]', JSON.stringify({
       conversationId,
-      turnId: options.turnId,
+      turnId,
       errorName: error instanceof Error ? error.name : undefined,
     }));
     throw new HTTPException(502, { message: failMessage });

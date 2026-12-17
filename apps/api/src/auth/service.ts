@@ -68,17 +68,31 @@ function readString(record: Record<string, unknown>, key: string): string | null
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function readQuotaTokenLimit(record: Record<string, unknown>, key: string | null): number | null {
+  if (!key || record[key] === undefined || record[key] === null) return null;
+  const value = record[key];
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new AuthServiceError(502, 'Introspect response contains invalid aiQuotaTokenLimit');
+  }
+  return value;
+}
+
+function readQuotaPeriod(record: Record<string, unknown>, key: string | null): Principal['aiQuotaPeriod'] {
+  if (!key || record[key] === undefined || record[key] === null) return null;
+  const value = record[key];
+  if (value !== 'daily' && value !== 'weekly' && value !== 'monthly') {
+    throw new AuthServiceError(502, 'Introspect response contains invalid aiQuotaPeriod');
+  }
+  return value;
+}
+
 /**
  * Mapea la respuesta JSON del servicio de introspección al contrato portable de identidad.
  * @param body Cuerpo sin validar devuelto por el servicio.
  * @returns Identificador de usuario y atributos opcionales configurados.
  * @throws {AuthServiceError} 502 si la respuesta no es válida o no contiene `userId`.
  */
-function parseIntrospectBody(body: unknown, m: AuthMapping): {
-  userId: string;
-  email: string | null;
-  name: string | null;
-} {
+function parseIntrospectBody(body: unknown, m: AuthMapping): Principal {
   const record = asRecord(body);
   if (!record) {
     throw new AuthServiceError(502, 'Introspect response is not JSON object');
@@ -87,8 +101,16 @@ function parseIntrospectBody(body: unknown, m: AuthMapping): {
   if (!userId) {
     throw new AuthServiceError(502, 'Introspect response missing userId');
   }
+  const aiQuotaTokenLimit = readQuotaTokenLimit(record, m.aiQuotaTokenLimit);
+  const aiQuotaPeriod = readQuotaPeriod(record, m.aiQuotaPeriod);
+  if (aiQuotaTokenLimit !== null && aiQuotaPeriod === null) {
+    throw new AuthServiceError(502, 'Introspect response must include aiQuotaPeriod when aiQuotaTokenLimit is set');
+  }
   return {
     userId,
+    aiQuotaScopeId: (m.aiQuotaScopeId ? readString(record, m.aiQuotaScopeId) : null) ?? userId,
+    aiQuotaTokenLimit,
+    aiQuotaPeriod,
     email: m.email ? readString(record, m.email) : null,
     name: m.name ? readString(record, m.name) : null,
   };
@@ -120,8 +142,7 @@ export async function testAuthIntrospection(introspectUrl: string, mapping: Auth
     throw new AuthServiceError(502, 'Auth introspection returned non-JSON');
   }
 
-  const parsed = parseIntrospectBody(body, mapping);
-  return { userId: parsed.userId, email: parsed.email, name: parsed.name };
+  return parseIntrospectBody(body, mapping);
 }
 
 async function requestRefreshedTokens(refreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {

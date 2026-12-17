@@ -28,6 +28,8 @@ const common = {
   model: { contextWindowTokens: 8_000 } as ResolvedModel,
   conversationId: 'conversation-1',
   userId: 'user-1',
+  principal: { userId: 'user-1', aiQuotaScopeId: 'scope-1', aiQuotaTokenLimit: null, aiQuotaPeriod: null, email: null, name: null },
+  turnId: 'turn-1',
   userText: 'Ayudame con este recibo',
   context,
   runtimeSettings: {

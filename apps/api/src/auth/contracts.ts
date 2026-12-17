@@ -7,6 +7,10 @@
 /** Identidad autenticada que se usa para aislar los datos por usuario. */
 export type Principal = {
   userId: string;
+  /** Shared quota grouping key; does not replace userId for data isolation. */
+  aiQuotaScopeId: string;
+  aiQuotaTokenLimit: number | null;
+  aiQuotaPeriod: 'daily' | 'weekly' | 'monthly' | null;
   email: string | null;
   name: string | null;
 };
