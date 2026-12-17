@@ -7,9 +7,6 @@ import type { McpRegistry } from '../../mcp/registry.js';
 import type { RuntimeSettings } from '../../runtime-config/service.js';
 import { formatLlmRequestTrace } from './llm-trace.js';
 import { persistAgentTurn, type AgentTurnStep } from './persistence.js';
-import { recordAgentUsage } from '../../usage/persistence.js';
-import { normalizeTokenCount } from '../../usage/validation.js';
-import { randomUUID } from 'node:crypto';
 
 /** Ejecuta el stream del modelo y coordina persistencia y cierre de recursos del turno. */
 export async function streamPreparedAgentTurn(params: {
@@ -68,30 +65,6 @@ export async function streamPreparedAgentTurn(params: {
   };
 
   let saved = false;
-  let usageSaved = false;
-  const usageTurnId = turnId ?? randomUUID();
-  const recordUsage = async (
-    outcome: 'ok' | 'aborted' | 'error',
-    inputTokens?: unknown,
-    outputTokens?: unknown,
-  ) => {
-    if (usageSaved) return;
-    usageSaved = true;
-    try {
-      await recordAgentUsage({
-        turnId: usageTurnId,
-        userId,
-        model: model.id,
-        outcome,
-        inputTokens: normalizeTokenCount(inputTokens),
-        outputTokens: normalizeTokenCount(outputTokens),
-        durationMs: Date.now() - startedAt,
-        occurredAt: new Date(startedAt),
-      });
-    } catch (error) {
-      console.error('[agent-usage-persist-failed]', error instanceof Error ? error.name : 'unknown');
-    }
-  };
   const acc: AgentTurnStep[] = [];
   let turnText = '';
   const saveOnce = async (text: string | undefined, steps: unknown, partialText?: string) => {
@@ -151,12 +124,10 @@ export async function streamPreparedAgentTurn(params: {
           in: totalUsage.inputTokens,
           out: totalUsage.outputTokens,
         });
-        await recordUsage('ok', totalUsage.inputTokens, totalUsage.outputTokens);
         await saveOnce(text, steps);
       },
       onAbort: async ({ steps }) => {
         logTurn('aborted', { steps: steps.length, partialChars: turnText.length });
-        await recordUsage('aborted');
         const fromEvent = Array.isArray(steps) ? (steps as AgentTurnStep[]) : [];
         const completed = fromEvent.length > 0 ? fromEvent : acc;
         const partialText = turnText || completed.map((step) => step.text ?? '').filter(Boolean).join('\n');
@@ -165,10 +136,8 @@ export async function streamPreparedAgentTurn(params: {
       onError: async (event) => {
         if (isAbortError(event)) {
           logTurn('aborted');
-          await recordUsage('aborted');
         } else {
           logTurn('error', { steps: acc.length, partialChars: turnText.length });
-          await recordUsage('error');
           const details = typeof event === 'object' && event !== null
             ? event as { name?: unknown; code?: unknown; statusCode?: unknown; cause?: unknown }
             : {};
@@ -199,7 +168,6 @@ export async function streamPreparedAgentTurn(params: {
         'El proveedor de IA no está disponible. Reintentá en un momento.',
     });
   } catch (error) {
-    await recordUsage(isAbortError(error) ? 'aborted' : 'error');
     await closeAll();
     if (isAbortError(error)) {
       throw error;
