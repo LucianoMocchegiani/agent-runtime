@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { config } from '../config.js';
-import { clearAuthCache } from '../auth/service.js';
+import { clearAuthCache, resolvePrincipal, testAuthIntrospection } from '../auth/service.js';
 import { prisma } from '../db/prisma.js';
 import { Hono } from 'hono';
 import { ACCESS_COOKIE_NAME } from '../auth/constants.js';
@@ -19,11 +19,11 @@ before(() => {
   delete process.env.RUNTIME_ADMIN_USERNAME;
   delete process.env.RUNTIME_ADMIN_PASSWORD;
   config.authIntrospectUrl = 'https://auth.example.test/introspect';
-  config.authMapping = { userId: 'sub', email: 'email', name: 'name' };
+  config.authMapping = { userId: 'sub', email: 'email', name: 'name', aiQuotaScopeId: 'tenantId', aiQuotaTokenLimit: 'monthlyTokenLimit', aiQuotaPeriod: 'quotaPeriod' };
   prisma.runtimeAdmin.findUnique = (async ({ where }: { where: { userId: string } }) =>
     allowAdmin && where.userId === 'user-123' ? { userId: where.userId, createdAt: new Date(), createdByUserId: null } : null
   ) as unknown as typeof originalFindUnique;
-  globalThis.fetch = async () => new Response(JSON.stringify({ sub: 'user-123', email: 'admin@example.com' }), {
+  globalThis.fetch = async () => new Response(JSON.stringify({ sub: 'user-123', email: 'admin@example.com', tenantId: 'tenant-456', monthlyTokenLimit: 100000000, quotaPeriod: 'monthly' }), {
     status: 200,
     headers: { 'content-type': 'application/json' },
   });
@@ -39,6 +39,43 @@ after(() => {
   if (originalFallbackPassword === undefined) delete process.env.RUNTIME_ADMIN_PASSWORD;
   else process.env.RUNTIME_ADMIN_PASSWORD = originalFallbackPassword;
   clearAuthCache();
+});
+
+test('maps quota claims and defaults the quota scope to userId when absent', async () => {
+  clearAuthCache();
+  const previousMapping = config.authMapping;
+  try {
+    const scoped = await resolvePrincipal('scope-mapped-token');
+    assert.equal(scoped.aiQuotaScopeId, 'tenant-456');
+    assert.equal(scoped.aiQuotaTokenLimit, 100000000);
+    assert.equal(scoped.aiQuotaPeriod, 'monthly');
+
+    config.authMapping = { ...config.authMapping, aiQuotaScopeId: null };
+    const fallback = await resolvePrincipal('scope-fallback-token');
+    assert.equal(fallback.aiQuotaScopeId, fallback.userId);
+  } finally {
+    config.authMapping = previousMapping;
+    clearAuthCache();
+  }
+});
+
+test('rejects malformed quota claims from introspection', async () => {
+  const previousFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ sub: 'user-123', monthlyTokenLimit: '100', quotaPeriod: 'monthly' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+    await assert.rejects(testAuthIntrospection('https://auth.example.test/introspect', config.authMapping, 'test-token'), /invalid aiQuotaTokenLimit/);
+
+    globalThis.fetch = async () => new Response(JSON.stringify({ sub: 'user-123', monthlyTokenLimit: 100, quotaPeriod: 'weeky' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+    await assert.rejects(testAuthIntrospection('https://auth.example.test/introspect', config.authMapping, 'test-token'), /invalid aiQuotaPeriod/);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
 });
 
 test('authorizes only verified IDs present in the persistent admin store', async () => {

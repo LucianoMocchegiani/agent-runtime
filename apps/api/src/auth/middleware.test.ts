@@ -6,7 +6,7 @@ import { requirePrincipal } from './middleware.js';
 import type { AppEnv } from './contracts.js';
 
 type ResponseBody = {
-  principal: { userId: string; email: string | null; name: string | null };
+  principal: { userId: string; aiQuotaScopeId: string; aiQuotaTokenLimit: number | null; aiQuotaPeriod: 'daily' | 'weekly' | 'monthly' | null; email: string | null; name: string | null };
   accessToken: string;
 };
 
@@ -40,6 +40,9 @@ test('without introspection, requests without Bearer remain public', async () =>
 
     assert.equal(response.status, 200);
     assert.match(body.principal.userId, /^[0-9a-f-]{36}$/i);
+    assert.equal(body.principal.aiQuotaScopeId, body.principal.userId);
+  assert.equal(body.principal.aiQuotaTokenLimit, null);
+  assert.equal(body.principal.aiQuotaPeriod, null);
     assert.equal(body.principal.email, null);
     assert.equal(body.principal.name, null);
     assert.equal(body.accessToken, '');

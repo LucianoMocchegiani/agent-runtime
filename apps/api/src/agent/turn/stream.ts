@@ -1,4 +1,6 @@
-import { streamText, type ModelMessage, type Tool } from 'ai';
+import { streamText, type LanguageModelUsage, type ModelMessage, type Tool } from 'ai';
+import type { Principal } from '../../auth/contracts.js';
+import { estimatePromptTokens, releaseAiModelCall, reserveAiModelCall, settleAiModelCall, type UsageReservation } from '../../ai-usage/quota.js';
 import { HTTPException } from 'hono/http-exception';
 import { saveMessage } from '../../messages/persistence.js';
 import type { ResolvedModel } from '../../llm/provider.js';
@@ -12,13 +14,14 @@ import { persistAgentTurn, type AgentTurnStep } from './persistence.js';
 export async function streamPreparedAgentTurn(params: {
   conversationId: string;
   userId: string;
+  principal: Principal;
   model: ResolvedModel;
   registry: Pick<McpRegistry, 'close'>;
   runtimeSettings: Pick<RuntimeSettings, 'maxToolSteps' | 'llmTraceRequests'>;
   tools: Record<string, Tool>;
   userOnlyToolNames: ReadonlySet<string>;
   abortSignal?: AbortSignal;
-  turnId?: string;
+  turnId: string;
   outputTokenLimits: { maxOutputTokens: number };
   systemPrompt: string;
   messages: ModelMessage[];
@@ -26,6 +29,7 @@ export async function streamPreparedAgentTurn(params: {
   const {
     conversationId,
     userId,
+    principal,
     model,
     registry,
     runtimeSettings,
@@ -64,6 +68,18 @@ export async function streamPreparedAgentTurn(params: {
     );
   };
 
+  let pendingReservation: UsageReservation | null = await reserveAiModelCall({
+    principal, turnId, model: model.id,
+    estimatedInputTokens: estimatePromptTokens({ system: systemPrompt, messages, tools }),
+    maxOutputTokens: outputTokenLimits.maxOutputTokens,
+  });
+  const settlePending = async (usage: LanguageModelUsage | null, outcome: string) => {
+    if (!pendingReservation) return;
+    const reservation = pendingReservation;
+    if (usage) await settleAiModelCall(reservation, usage);
+    else await releaseAiModelCall(reservation, outcome);
+    pendingReservation = null;
+  };
   let saved = false;
   const acc: AgentTurnStep[] = [];
   let turnText = '';
@@ -91,30 +107,36 @@ export async function streamPreparedAgentTurn(params: {
       tools,
       abortSignal,
       stopWhen: ({ steps }) => steps.length >= runtimeSettings.maxToolSteps,
-      experimental_onStepStart: (event) => {
-        if (!runtimeSettings.llmTraceRequests) {
-          return;
-        }
-        try {
-          console.info(formatLlmRequestTrace({
-            conversationId,
-            step: event.stepNumber + 1,
-            model: model.id,
+      experimental_onStepStart: async (event) => {
+        if (!pendingReservation) {
+          pendingReservation = await reserveAiModelCall({
+            principal, turnId, model: model.id,
+            estimatedInputTokens: estimatePromptTokens({ system: event.system, messages: event.messages, tools: event.tools }),
             maxOutputTokens: outputTokenLimits.maxOutputTokens,
-            system: event.system,
-            messages: event.messages,
-            tools: event.tools,
-            activeTools: event.activeTools,
-          }));
-        } catch {
-          // No hacer fallar una llamada al proveedor por un problema al serializar el trace.
-          console.warn('[llm-request] no se pudo serializar el payload de depuración');
+          });
+        }
+        if (runtimeSettings.llmTraceRequests) {
+          try {
+            console.info(formatLlmRequestTrace({
+              conversationId,
+              step: event.stepNumber + 1,
+              model: model.id,
+              maxOutputTokens: outputTokenLimits.maxOutputTokens,
+              system: event.system,
+              messages: event.messages,
+              tools: event.tools,
+              activeTools: event.activeTools,
+            }));
+          } catch {
+            console.warn('[llm-request] no se pudo serializar el payload de depuración');
+          }
         }
       },
       onChunk: ({ chunk }) => {
         if (chunk.type === 'text-delta') turnText += chunk.text;
       },
-      onStepFinish: (step) => {
+      onStepFinish: async (step) => {
+        await settlePending(step.usage, 'ok');
         acc.push(step as AgentTurnStep);
       },
       onFinish: async ({ text, steps, totalUsage, response }) => {
@@ -127,6 +149,7 @@ export async function streamPreparedAgentTurn(params: {
         await saveOnce(text, steps);
       },
       onAbort: async ({ steps }) => {
+        await settlePending(null, 'aborted').catch((error) => console.error('[ai-quota-release-failed]', error));
         logTurn('aborted', { steps: steps.length, partialChars: turnText.length });
         const fromEvent = Array.isArray(steps) ? (steps as AgentTurnStep[]) : [];
         const completed = fromEvent.length > 0 ? fromEvent : acc;
@@ -134,6 +157,7 @@ export async function streamPreparedAgentTurn(params: {
         await saveOnce(undefined, completed, partialText);
       },
       onError: async (event) => {
+        await settlePending(null, isAbortError(event) ? 'aborted' : 'error').catch((error) => console.error('[ai-quota-release-failed]', error));
         if (isAbortError(event)) {
           logTurn('aborted');
         } else {
@@ -168,8 +192,9 @@ export async function streamPreparedAgentTurn(params: {
         'El proveedor de IA no está disponible. Reintentá en un momento.',
     });
   } catch (error) {
+    await settlePending(null, isAbortError(error) ? 'aborted' : 'error').catch((releaseError) => console.error('[ai-quota-release-failed]', releaseError));
     await closeAll();
-    if (isAbortError(error)) {
+    if (isAbortError(error) || error instanceof HTTPException) {
       throw error;
     }
     console.error(error);

@@ -5,7 +5,7 @@ import type { AgentToolContext } from './context.js';
 import { buildAgentTools } from './index.js';
 
 const context: AgentToolContext = {
-  principal: { userId: 'user-1', email: null, name: null },
+  principal: { userId: 'user-1', aiQuotaScopeId: 'user-1', aiQuotaTokenLimit: null, aiQuotaPeriod: null, email: null, name: null },
   conversationId: 'conversation-1',
   accessToken: 'token',
   delegationEnabled: false,

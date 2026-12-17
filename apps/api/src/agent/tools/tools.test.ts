@@ -5,7 +5,7 @@ import type { Principal } from '../../auth/contracts.js';
 import { AgentToolNameConflictError, buildAgentTools } from './index.js';
 
 const context = {
-  principal: { userId: 'user-1', email: null, name: null } satisfies Principal,
+  principal: { userId: 'user-1', aiQuotaScopeId: 'user-1', aiQuotaTokenLimit: null, aiQuotaPeriod: null, email: null, name: null } satisfies Principal,
   conversationId: 'conversation-1',
   accessToken: 'access-token',
   delegationEnabled: false,

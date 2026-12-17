@@ -76,20 +76,52 @@ model RuntimeAdmin {
   @@map("runtime_admins")
 }
 
-/// Uso técnico de IA por turno; no contiene mensajes ni datos de conversación.
+/// Uso técnico por llamada al modelo; no contiene mensajes ni datos de conversación.
 model AgentUsageRecord {
-  id          String   @id @default(uuid()) @db.Uuid
-  turnId      String   @map("turn_id")
-  userId      String   @map("user_id")
-  model       String
-  outcome     String
-  inputTokens Int?     @map("input_tokens")
-  outputTokens Int?    @map("output_tokens")
-  durationMs  Int      @map("duration_ms")
-  occurredAt  DateTime @map("occurred_at") @db.Timestamptz
+  id           String    @id @default(uuid()) @db.Uuid
+  requestId    String?   @unique @map("request_id") @db.Uuid
+  turnId       String    @map("turn_id")
+  userId       String    @map("user_id")
+  scopeId      String?   @map("scope_id")
+  period       String?
+  periodStart  DateTime? @map("period_start") @db.Timestamptz
+  model        String
+  outcome      String
+  inputTokens  Int?      @map("input_tokens")
+  outputTokens Int?      @map("output_tokens")
+  durationMs   Int       @map("duration_ms")
+  occurredAt   DateTime  @map("occurred_at") @db.Timestamptz
 
-  @@unique([userId, turnId])
   @@index([userId, occurredAt])
+  @@index([scopeId, occurredAt])
+  @@index([scopeId, periodStart])
   @@index([occurredAt])
   @@map("agent_usage_records")
+}
+
+/// Contador compartido y atómico por ámbito/período.
+model AiQuotaBucket {
+  scopeId        String   @map("scope_id")
+  periodStart    DateTime @map("period_start") @db.Timestamptz
+  periodEnd      DateTime @map("period_end") @db.Timestamptz
+  tokenLimit     BigInt?  @map("token_limit")
+  usedTokens     BigInt   @default(0) @map("used_tokens")
+  reservedTokens BigInt   @default(0) @map("reserved_tokens")
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([scopeId, periodStart])
+  @@map("ai_quota_buckets")
+}
+
+/// Reserva temporal para evitar que solicitudes simultáneas consuman el mismo saldo.
+model AgentUsageReservation {
+  id             String   @id @db.Uuid
+  scopeId        String   @map("scope_id")
+  periodStart    DateTime @map("period_start") @db.Timestamptz
+  reservedTokens BigInt   @map("reserved_tokens")
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([scopeId, periodStart, expiresAt])
+  @@map("agent_usage_reservations")
 }

@@ -32,7 +32,7 @@ function fallbackAdmin(header: string | undefined): Principal | null {
   if (!constantTimeEqual(credentials.slice(0, separator), username)
     || !constantTimeEqual(credentials.slice(separator + 1), password)) return null;
 
-  return { userId: 'fallback-admin', email: null, name: 'Fallback admin' };
+  return { userId: 'fallback-admin', aiQuotaScopeId: 'fallback-admin', aiQuotaTokenLimit: null, aiQuotaPeriod: null, email: null, name: 'Fallback admin' };
 }
 
 /** Autoriza la cuenta local de recuperación o un usuario verificado presente en la base de datos. */

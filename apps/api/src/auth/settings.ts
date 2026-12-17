@@ -6,7 +6,7 @@ export type AuthSettings = {
   authMapping: AuthMapping;
 };
 
-const DEFAULT_AUTH_MAPPING: AuthMapping = { userId: 'userId', email: null, name: null };
+const DEFAULT_AUTH_MAPPING: AuthMapping = { userId: 'userId', email: null, name: null, aiQuotaScopeId: null, aiQuotaTokenLimit: null, aiQuotaPeriod: null };
 
 /** Valida y normaliza la configuración de introspección, tanto persistida como enviada por administración. */
 export function validateAuthSettings(value: unknown): AuthSettings {
@@ -45,7 +45,7 @@ export function validateAuthSettings(value: unknown): AuthSettings {
   if (typeof mapping.userId !== 'string' || !mapping.userId.trim()) {
     throw new Error('authMapping.userId must be a non-empty field name');
   }
-  for (const field of ['email', 'name'] as const) {
+  for (const field of ['email', 'name', 'aiQuotaScopeId', 'aiQuotaTokenLimit', 'aiQuotaPeriod'] as const) {
     if (mapping[field] !== undefined && mapping[field] !== null && (typeof mapping[field] !== 'string' || !mapping[field].trim())) {
       throw new Error(`authMapping.${field} must be a non-empty field name or null`);
     }
@@ -57,6 +57,9 @@ export function validateAuthSettings(value: unknown): AuthSettings {
       userId: mapping.userId.trim(),
       email: typeof mapping.email === 'string' ? mapping.email.trim() : null,
       name: typeof mapping.name === 'string' ? mapping.name.trim() : null,
+      aiQuotaScopeId: typeof mapping.aiQuotaScopeId === 'string' ? mapping.aiQuotaScopeId.trim() : null,
+      aiQuotaTokenLimit: typeof mapping.aiQuotaTokenLimit === 'string' ? mapping.aiQuotaTokenLimit.trim() : null,
+      aiQuotaPeriod: typeof mapping.aiQuotaPeriod === 'string' ? mapping.aiQuotaPeriod.trim() : null,
     },
   };
 }
