@@ -75,3 +75,21 @@ model RuntimeAdmin {
 
   @@map("runtime_admins")
 }
+
+/// Uso técnico de IA por turno; no contiene mensajes ni datos de conversación.
+model AgentUsageRecord {
+  id          String   @id @default(uuid()) @db.Uuid
+  turnId      String   @map("turn_id")
+  userId      String   @map("user_id")
+  model       String
+  outcome     String
+  inputTokens Int?     @map("input_tokens")
+  outputTokens Int?    @map("output_tokens")
+  durationMs  Int      @map("duration_ms")
+  occurredAt  DateTime @map("occurred_at") @db.Timestamptz
+
+  @@unique([userId, turnId])
+  @@index([userId, occurredAt])
+  @@index([occurredAt])
+  @@map("agent_usage_records")
+}
