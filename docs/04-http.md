@@ -28,6 +28,10 @@ El modo público no configura CORS automáticamente: para permitir llamadas desd
 
 Las rutas administrativas están bajo `/admin` y tienen autorización propia. La UI y las rutas de administración no sustituyen la autenticación y autorización del sistema huésped.
 
+## Métricas internas de IA
+
+`POST /internal/usage/query` es una ruta de servicio a servicio, deshabilitada con HTTP 503 si falta `RUNTIME_USAGE_QUERY_TOKEN`. Requiere `Authorization: Bearer <token>` y recibe `{ "userIds": ["…"], "from": "ISO-8601", "to": "ISO-8601" }`. El rango es inclusivo al inicio y exclusivo al final, admite hasta 366 días y hasta 1.000 IDs. Devuelve agregados por modelo y resultado, sin IDs de usuario, contenido de conversaciones ni mensajes. Los registros conservan el `userId` compuesto de Runtime solo para filtrar la consulta y se eliminan al superar 12 meses. Esta primera medición cubre turnos de chat estándar; los embeddings y la voz Realtime aún no se atribuyen por usuario. Configurá el mismo secreto aleatorio (mínimo 32 bytes) en Runtime y en GymBro; no lo expongas al navegador.
+
 ## Conversaciones
 
 | Método | Ruta | Body | Respuesta |

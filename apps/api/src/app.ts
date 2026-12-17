@@ -20,6 +20,7 @@ import { delegationRoutes } from './delegations/routes.js';
 import { voiceRoutes } from './voice/routes.js';
 import { preferenceRoutes } from './preferences/routes.js';
 import { mcpConnectionRoutes, mcpOAuthCallbackRoutes } from './mcp-oauth/routes.js';
+import { usageRoutes } from './usage/routes.js';
 
 type DependencyStatus = 'up' | 'down';
 
@@ -89,6 +90,7 @@ export function createApp(): Hono<AppEnv> {
 
   app.route('/oauth', mcpOAuthCallbackRoutes);
   app.route('/auth', authSessionRoutes);
+  app.route('/internal/usage', usageRoutes);
 
   app.route('/admin/runtime-config', runtimeConfigRoutes);
   app.route('/admin/runtime-admins', runtimeAdminRoutes);
