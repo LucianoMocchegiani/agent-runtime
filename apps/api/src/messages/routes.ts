@@ -22,6 +22,7 @@ import { getConversation } from '../conversations/service.js';
 import { resolveModel } from '../llm/provider.js';
 import { acquireConversationTurn } from '../agent/turn/lock.js';
 import { getAgentProfile } from '../runtime-config/agent-profiles.js';
+import { canPrincipalSelectAgentProfile } from '../runtime-config/agent-profile-access.js';
 import { readJsonBody } from '../http/request-body.js';
 import {
   MessageContainsUnstoredAttachmentError,
@@ -201,6 +202,9 @@ messageRoutes.post('/:messageId/edit', async (c) => {
   }
   const profile = await getAgentProfile(conversation.agentProfileId, true);
   if (!profile) throw new HTTPException(409, { message: 'El perfil asignado a esta conversación ya no está disponible.' });
+  if (!await canPrincipalSelectAgentProfile(profile, c.get('accessToken'), c.get('principal').userId)) {
+    throw new HTTPException(403, { message: 'No tenés permiso para usar el perfil asignado a esta conversación.' });
+  }
   const model = resolveModel(profile.model.chat, profile.config.chat.contextTokenBudget);
   if (!model) throw new HTTPException(503, { message: profile.model.chat ? 'El modelo del perfil no está habilitado.' : 'Configurá un modelo en el primer perfil activo para habilitar el chat.' });
 
@@ -288,6 +292,9 @@ messageRoutes.post('/', async (c) => {
   }
   const profile = await getAgentProfile(conversation.agentProfileId, true);
   if (!profile) throw new HTTPException(409, { message: 'El perfil asignado a esta conversación ya no está disponible.' });
+  if (!await canPrincipalSelectAgentProfile(profile, c.get('accessToken'), c.get('principal').userId)) {
+    throw new HTTPException(403, { message: 'No tenés permiso para usar el perfil asignado a esta conversación.' });
+  }
   const model = resolveModel(profile.model.chat, profile.config.chat.contextTokenBudget);
   if (!model) throw new HTTPException(503, { message: profile.model.chat ? 'El modelo del perfil no está habilitado.' : 'Configurá un modelo en el primer perfil activo para habilitar el chat.' });
   const principal = c.get('principal');

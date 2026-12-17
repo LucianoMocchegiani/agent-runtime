@@ -7,6 +7,7 @@ import { readJsonBody } from '../http/request-body.js';
 import { getMcpOAuthAccessToken } from '../mcp-oauth/service.js';
 import { McpRegistry } from '../mcp/registry.js';
 import { getAgentProfile } from '../runtime-config/agent-profiles.js';
+import { canPrincipalSelectAgentProfile } from '../runtime-config/agent-profile-access.js';
 import { getRuntimeSettings } from '../runtime-config/service.js';
 import {
   cancelPendingToolApproval,
@@ -49,6 +50,9 @@ toolApprovalRoutes.post('/:messageId/approval', async (c) => {
   }
   const profile = await getAgentProfile(conversation.agentProfileId, true);
   if (!profile) throw new HTTPException(409, { message: 'El perfil asignado ya no está disponible.' });
+  if (!await canPrincipalSelectAgentProfile(profile, c.get('accessToken'), principal.userId)) {
+    throw new HTTPException(403, { message: 'No tenés permiso para usar el perfil asignado a esta conversación.' });
+  }
   const settings = getRuntimeSettings(profile);
   const tokens = { ...(c.get('mcpAuth') ?? {}) };
   for (const [name, mcp] of Object.entries(settings.mcpConfig)) {

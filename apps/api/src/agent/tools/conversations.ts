@@ -1,12 +1,13 @@
 import { jsonSchema, tool, type Tool } from 'ai';
 import { createConversation } from '../../conversations/service.js';
 import { listConversations as listConversationRecords } from '../../conversations/persistence.js';
-import { getNewChatDefaultAgentProfile } from '../../runtime-config/agent-profiles.js';
+import { getNewChatDefaultProfileId, listAgentProfiles } from '../../runtime-config/agent-profiles.js';
+import { resolveAgentProfileScope, selectDefaultAgentProfile } from '../../runtime-config/agent-profile-access.js';
 import { decodeOptionalConversationCursor, encodeConversationCursor, type ConversationListScope } from '../../conversations/cursor.js';
 import type { AgentToolContext } from './context.js';
 
 /** Construye herramientas para listar y crear conversaciones del principal actual. */
-export function buildConversationTools({ principal }: AgentToolContext): Record<string, Tool> {
+export function buildConversationTools({ principal, accessToken }: AgentToolContext): Record<string, Tool> {
   return {
     list_conversations: tool({
       description: 'Lista las conversaciones del usuario autenticado en páginas de hasta 20, ordenadas por actividad reciente. Por defecto incluye activas y archivadas. Usa el cursor devuelto para avanzar; no vuelvas a empezar desde la primera página. Devuelve solo metadatos, no mensajes.',
@@ -61,7 +62,7 @@ export function buildConversationTools({ principal }: AgentToolContext): Record<
       },
     }),
     create_conversation: tool({
-      description: 'Crea una conversación nueva y vacía para el usuario autenticado, con el perfil predeterminado. Usala únicamente cuando el usuario pida explícitamente crear o abrir un hilo nuevo; nunca por iniciativa propia.',
+      description: 'Crea una conversación nueva y vacía para el usuario autenticado, con el perfil predeterminado accesible. Usala únicamente cuando el usuario pida explícitamente crear o abrir un hilo nuevo; nunca por iniciativa propia.',
       inputSchema: jsonSchema<{ title?: string }>({
         type: 'object',
         properties: {
@@ -71,7 +72,9 @@ export function buildConversationTools({ principal }: AgentToolContext): Record<
       }),
       execute: async ({ title }) => {
         console.info('tool create_conversation invoked');
-        const profile = await getNewChatDefaultAgentProfile();
+        const scope = await resolveAgentProfileScope(accessToken, principal.userId);
+        const profile = selectDefaultAgentProfile(await listAgentProfiles(), await getNewChatDefaultProfileId(), scope);
+        if (!profile) return { error: 'No hay perfiles disponibles para este tipo de usuario.' };
         const normalizedTitle = title?.trim();
         const created = await createConversation(
           principal,
