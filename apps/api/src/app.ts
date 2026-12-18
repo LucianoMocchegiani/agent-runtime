@@ -8,6 +8,7 @@ import { config } from './config.js';
 import { allowCorsOrigin } from './cors.js';
 import { conversationRoutes } from './conversations/routes.js';
 import { modelRoutes } from './llm/routes.js';
+import { aiUsageRoutes } from './ai-usage/routes.js';
 import { prisma } from './db/prisma.js';
 import { messageRoutes } from './messages/routes.js';
 import { toolApprovalRoutes } from './messages/approval-routes.js';
@@ -101,6 +102,7 @@ export function createApp(): Hono<AppEnv> {
   v1.route('/conversations/:id/messages', toolApprovalRoutes);
   v1.route('/conversations', conversationRoutes);
   v1.route('/models', modelRoutes);
+  v1.route('/ai-usage', aiUsageRoutes);
   v1.route('/agent-profiles', agentProfileListRoutes);
   v1.route('/delegations', delegationRoutes);
   v1.route('/preferences', preferenceRoutes);
