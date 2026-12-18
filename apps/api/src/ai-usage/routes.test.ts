@@ -56,10 +56,10 @@ test('returns the quota state of the introspected scope and ignores scopeId from
   assert.equal(body.period, 'monthly');
 });
 
-test('anonymous sessions get their own scope without a limit', async () => {
+test('anonymous sessions share the IP scope and have no limit by default', async () => {
   const response = await app.request('/v1/ai-usage', { headers: { Authorization: 'Bearer anon:session-1' } });
   assert.equal(response.status, 200);
-  assert.equal(usageWhere.scopeId, 'session-1');
+  assert.equal(usageWhere.scopeId, 'ip:unknown');
   const body = (await response.json()) as Record<string, unknown>;
   assert.equal(body.tokenLimit, null);
   assert.equal(body.remainingTokens, null);

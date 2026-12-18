@@ -73,6 +73,15 @@ const guides = {
     example: '{\n  "mi_mcp": {\n    "url": "https://mcp.example.com/mcp",\n    "auth": null,\n    "headers": {},\n    "oauth": {\n      "clientId": "CLIENT_ID",\n      "clientSecret": "CLIENT_SECRET",\n      "scopes": ["tools:read"]\n    },\n    "optional": true\n  }\n}',
     note: 'El servidor debe publicar OAuth Protected Resource Metadata y el authorization server debe ofrecer endpoints OAuth estándar. No se implementa Dynamic Client Registration: registrá cliente y callback en el servidor. Client secret se enmascara; no incluyas tokens reales en capturas.',
   },
+  AnonQuota: {
+    intro: 'Cuota de IA compartida por IP para las sesiones anónimas (sin sesión verificada), por ejemplo el chat de la web pública. No afecta a los usuarios con identidad verificada, que reciben el límite del plan del huésped por introspección.',
+    fields: [
+      ['anonQuota.tokenLimit', 'Entero positivo de tokens permitidos por IP en el período, o null para no limitar (valor inicial). El límite lo comparte cada IP: varias sesiones anónimas de la misma IP consumen del mismo cupo.'],
+      ['anonQuota.period', 'daily, weekly o monthly. Calendario de Buenos Aires. Se ignora si tokenLimit es null.'],
+    ],
+    example: '{\n  "tokenLimit": 50000,\n  "period": "monthly"\n}',
+    note: 'La IP se toma de la última entrada de X-Forwarded-For (la agrega el proxy); las IPv6 se agrupan por prefijo /64. Un visitante puede agotar su propio cupo, pero no el de otras IP. Si Runtime es alcanzable salteando el proxy, el cliente puede falsificar X-Forwarded-For y renovar su cupo: el puerto publicado debe quedar bindeado a 127.0.0.1. El consumo anónimo se guarda en ai_quota_buckets con ámbito ip:<ip>.',
+  },
   Auth: {
     intro: 'La introspección permite que Runtime consulte el sistema de autenticación del huésped para validar cada Bearer opaco y obtener la identidad de usuario. Se hace un GET al endpoint configurado con Authorization: Bearer <token>; Runtime no valida firmas JWT por sí mismo.',
     fields: [

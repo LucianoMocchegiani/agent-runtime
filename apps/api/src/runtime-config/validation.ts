@@ -1,6 +1,8 @@
 import type { RuntimeSettings } from './contracts.js';
 import { validateAuthSettings } from '../auth/settings.js';
-import { RUNTIME_CONFIG_POSITIVE_INTEGER_FIELDS, RUNTIME_CONFIG_PROVIDER_NAMES } from './constants.js';
+import { AGENT_PROFILE_INTEGER_MAX, RUNTIME_CONFIG_POSITIVE_INTEGER_FIELDS, RUNTIME_CONFIG_PROVIDER_NAMES } from './constants.js';
+
+const QUOTA_PERIODS = ['daily', 'weekly', 'monthly'];
 
 /** URL base predeterminada de los proveedores que la configuran a nivel de proveedor. */
 const PROVIDER_BASE_URLS: Record<string, string> = {
@@ -67,11 +69,25 @@ function normalizeProvider(name: string, provider: any): void {
   }
 }
 
+/** Normaliza la cuota anónima por IP; sin tokenLimit el período queda en monthly. */
+function normalizeAnonQuota(raw: unknown): RuntimeSettings['anonQuota'] {
+  if (raw === undefined || raw === null) return { tokenLimit: null, period: 'monthly' };
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('anonQuota must be an object');
+  const { tokenLimit, period } = raw as Record<string, unknown>;
+  if (tokenLimit !== undefined && tokenLimit !== null && (!Number.isInteger(tokenLimit) || (tokenLimit as number) < 1 || (tokenLimit as number) > AGENT_PROFILE_INTEGER_MAX)) {
+    throw new Error('anonQuota.tokenLimit must be a positive integer or null');
+  }
+  if (tokenLimit === undefined || tokenLimit === null) return { tokenLimit: null, period: 'monthly' };
+  if (!QUOTA_PERIODS.includes(period as string)) throw new Error('anonQuota.period must be daily, weekly or monthly');
+  return { tokenLimit: tokenLimit as number, period: period as RuntimeSettings['anonQuota']['period'] };
+}
+
 /** Valida y normaliza una configuración runtime procedente de almacenamiento o de la API. */
 export function validateRuntimeSettings(value: unknown): RuntimeSettings {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Settings must be an object');
   const v = structuredClone(value) as Record<string, any>;
   Object.assign(v, validateAuthSettings(v));
+  v.anonQuota = normalizeAnonQuota(v.anonQuota);
   if (!v.ai || typeof v.ai !== 'object' || Array.isArray(v.ai) || !v.ai.providers || typeof v.ai.providers !== 'object' || Array.isArray(v.ai.providers)) throw new Error('ai.providers is required');
   v.ai = { providers: v.ai.providers };
   for (const [name, provider] of Object.entries(v.ai.providers) as [string, any][]) normalizeProvider(name, provider);
