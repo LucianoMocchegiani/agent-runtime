@@ -10,6 +10,7 @@ const TABS = [
   { id: 'Embeddings', label: 'Embedding' },
   { id: 'MCP', label: 'MCP' },
   { id: 'Auth', label: 'Auth' },
+  { id: 'AnonQuota', label: 'Anónimos' },
   { id: 'Admins', label: 'Administradores' },
 ];
 function editableProfile(profile) {
