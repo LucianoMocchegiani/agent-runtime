@@ -59,6 +59,27 @@ test('maps quota claims and defaults the quota scope to userId when absent', asy
   }
 });
 
+test('warns when the quota mapping is configured but the identity reports no limit', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousWarn = console.warn;
+  const warned: unknown[][] = [];
+  console.warn = (...args: unknown[]) => { warned.push(args); };
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ sub: 'user-123', quotaPeriod: 'monthly' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+    const principal = await testAuthIntrospection('https://auth.example.test/introspect', config.authMapping, 'test-token');
+    assert.equal(principal.aiQuotaTokenLimit, null);
+    assert.equal(warned.length, 1);
+    assert.equal(warned[0][0], '[ai-quota-unconfigured]');
+    assert.match(String(warned[0][1]), /user-123/);
+  } finally {
+    console.warn = previousWarn;
+    globalThis.fetch = previousFetch;
+  }
+});
+
 test('rejects malformed quota claims from introspection', async () => {
   const previousFetch = globalThis.fetch;
   try {
