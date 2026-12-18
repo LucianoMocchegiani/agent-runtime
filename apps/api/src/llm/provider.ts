@@ -7,12 +7,14 @@ const factories: Record<AiProvider, (apiKey: string, model: string, baseUrl?: st
   openrouter: openrouterChatModel,
   openai: openaiChatModel,
   deepseek: chatCompletionsModel,
+  nan: chatCompletionsModel,
 };
 
 const providerLabels: Record<AiProvider, string> = {
   openrouter: 'OpenRouter',
   openai: 'OpenAI',
   deepseek: 'DeepSeek',
+  nan: 'NaN',
 };
 
 /** Metadatos públicos de un modelo habilitado en el runtime. */

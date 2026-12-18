@@ -28,6 +28,8 @@ En OpenAI, `baseUrl` está al nivel del proveedor y se comparte entre el SDK de 
 
 DeepSeek se declara con el nombre `deepseek` y usa `baseUrl` a nivel de proveedor (por defecto `https://api.deepseek.com`) contra su API compatible con Chat Completions. Admite `models.chat` con IDs como `deepseek-chat` o `deepseek-reasoner`; no ofrece embeddings ni Realtime, así que el modelo se selecciona en el perfil como `deepseek/deepseek-chat`.
 
+NaN se declara como `nan`, usa `https://api.nan.builders/v1` por defecto y llama a Chat Completions a través de su API compatible con OpenAI. También admite catálogo de embeddings; Runtime requiere que sus vectores sean de 1536 dimensiones. Cargá en `models.chat` los IDs que devuelve `GET https://api.nan.builders/v1/models` con tu API key, y seleccioná el chat como `nan/<model-id>`. No se admite Realtime para NaN.
+
 ```json
 {
   "providers": {
@@ -41,6 +43,13 @@ DeepSeek se declara con el nombre `deepseek` y usa `baseUrl` a nivel de proveedo
       },
       "realtime": {
         "voices": ["alloy", "echo", "fable", "onyx", "nova", "shimmer"]
+      }
+    },
+    "nan": {
+      "apiKey": "PEGAR_CLAVE_NAN",
+      "models": {
+        "chat": ["ID_DE_MODELO"],
+        "embeddings": ["ID_DE_EMBEDDINGS_DE_1536_DIMENSIONES"]
       }
     }
   }
