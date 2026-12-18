@@ -6,6 +6,7 @@ import { RUNTIME_CONFIG_POSITIVE_INTEGER_FIELDS, RUNTIME_CONFIG_PROVIDER_NAMES }
 const PROVIDER_BASE_URLS: Record<string, string> = {
   openai: 'https://api.openai.com/v1',
   deepseek: 'https://api.deepseek.com',
+  nan: 'https://api.nan.builders/v1',
 };
 
 function normalizeCatalog(items: unknown, field: string, provider: string, allowEmpty = false): string[] {
@@ -43,7 +44,7 @@ function normalizeProvider(name: string, provider: any): void {
 
   const defaultBaseUrl = PROVIDER_BASE_URLS[name];
   if (defaultBaseUrl === undefined) {
-    if (provider.baseUrl !== undefined) throw new Error('baseUrl is currently configurable only for OpenAI and DeepSeek');
+    if (provider.baseUrl !== undefined) throw new Error('baseUrl is currently configurable only for OpenAI, DeepSeek, and NaN');
   } else {
     const rawBaseUrl = provider.baseUrl ?? defaultBaseUrl;
     if (typeof rawBaseUrl !== 'string' || !rawBaseUrl.trim()) throw new Error('Invalid baseUrl for ' + name);

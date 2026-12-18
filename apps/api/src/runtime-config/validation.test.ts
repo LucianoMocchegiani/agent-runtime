@@ -169,7 +169,7 @@ test('rechaza reservas de salida menores al máximo de respuesta', () => {
   assert.throws(() => validateRuntimeSettings(value), /reserveOutputTokens must be greater than or equal/);
 });
 
-test('admite DeepSeek con baseUrl predeterminada o propia y la rechaza en OpenRouter', () => {
+test('admite DeepSeek y NaN con baseUrl predeterminada o propia, y la rechaza en OpenRouter', () => {
   const defaults = validSettings();
   defaults.ai.providers.deepseek = { apiKey: 'secret', models: { chat: ['deepseek-chat', ' deepseek-reasoner '] } };
   const normalized = validateRuntimeSettings(defaults);
@@ -180,7 +180,15 @@ test('admite DeepSeek con baseUrl predeterminada o propia y la rechaza en OpenRo
   custom.ai.providers.deepseek = { apiKey: 'secret', baseUrl: 'https://proxy.example.test/v1/', models: { chat: ['deepseek-chat'] } };
   assert.equal(validateRuntimeSettings(custom).ai.providers.deepseek?.baseUrl, 'https://proxy.example.test/v1');
 
+  const nanDefaults = validSettings();
+  nanDefaults.ai.providers.nan = { apiKey: 'secret', models: { chat: ['model-id'] } };
+  assert.equal(validateRuntimeSettings(nanDefaults).ai.providers.nan?.baseUrl, 'https://api.nan.builders/v1');
+
+  const nanCustom = validSettings();
+  nanCustom.ai.providers.nan = { apiKey: 'secret', baseUrl: 'https://proxy.example.test/v1/', models: { chat: ['model-id'] } };
+  assert.equal(validateRuntimeSettings(nanCustom).ai.providers.nan?.baseUrl, 'https://proxy.example.test/v1');
+
   const openrouter = validSettings();
   openrouter.ai.providers.openrouter = { apiKey: 'secret', baseUrl: 'https://openrouter.ai/api/v1', models: { chat: ['x'] } };
-  assert.throws(() => validateRuntimeSettings(openrouter), /baseUrl is currently configurable only for OpenAI and DeepSeek/);
+  assert.throws(() => validateRuntimeSettings(openrouter), /baseUrl is currently configurable only for OpenAI, DeepSeek, and NaN/);
 });
