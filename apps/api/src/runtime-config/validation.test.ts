@@ -167,6 +167,26 @@ test('rechaza URL o mapeo de identidad inválidos', () => {
   assert.throws(() => validateRuntimeSettings(literalQuotaMapping), /aiQuotaTokenLimit must be a non-empty field name or null/);
 });
 
+test('normaliza la cuota anónima por IP y rechaza valores inválidos', () => {
+  assert.deepEqual(validateRuntimeSettings(validSettings()).anonQuota, { tokenLimit: null, period: 'monthly' });
+
+  const limited = validSettings();
+  limited.anonQuota = { tokenLimit: 50000, period: 'daily' };
+  assert.deepEqual(validateRuntimeSettings(limited).anonQuota, { tokenLimit: 50000, period: 'daily' });
+
+  const withoutLimit = validSettings();
+  withoutLimit.anonQuota = { tokenLimit: null, period: 'daily' };
+  assert.deepEqual(validateRuntimeSettings(withoutLimit).anonQuota, { tokenLimit: null, period: 'monthly' });
+
+  const badLimit = validSettings();
+  badLimit.anonQuota = { tokenLimit: 0, period: 'daily' };
+  assert.throws(() => validateRuntimeSettings(badLimit), /anonQuota.tokenLimit/);
+
+  const badPeriod = validSettings();
+  badPeriod.anonQuota = { tokenLimit: 100, period: 'hourly' };
+  assert.throws(() => validateRuntimeSettings(badPeriod), /anonQuota.period/);
+});
+
 test('rechaza reservas de salida menores al máximo de respuesta', () => {
   const value = validSettings();
   value.reserveOutputTokens = 1;

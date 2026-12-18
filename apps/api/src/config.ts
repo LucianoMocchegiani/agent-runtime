@@ -143,6 +143,8 @@ export type ChatConfig = {
   authIntrospectUrl: string | null;
   authRefreshUrl: string | null;
   authMapping: AuthMapping;
+  /** Cuota compartida por IP para sesiones anónimas; tokenLimit null la deshabilita. */
+  anonQuota: { tokenLimit: number | null; period: 'daily' | 'weekly' | 'monthly' };
   ai: AiConfig;
   corsOrigins: string[];
   corsAppDomain: string | null;
@@ -172,6 +174,7 @@ export const config: ChatConfig = {
   authIntrospectUrl: null,
   authRefreshUrl: null,
   authMapping: { userId: 'userId', email: null, name: null, aiQuotaScopeId: null, aiQuotaTokenLimit: null, aiQuotaPeriod: null },
+  anonQuota: { tokenLimit: null, period: 'monthly' },
   ai: { providers: {} },
   corsOrigins: parseOrigins(process.env.CORS_ORIGIN),
   corsAppDomain: process.env.CORS_APP_DOMAIN?.trim().toLowerCase() || null,

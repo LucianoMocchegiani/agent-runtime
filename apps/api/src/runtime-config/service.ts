@@ -40,6 +40,7 @@ function currentSettings(): RuntimeSettings {
     authIntrospectUrl: config.authIntrospectUrl,
     authRefreshUrl: config.authRefreshUrl,
     authMapping: config.authMapping,
+    anonQuota: config.anonQuota,
     chatSystemPrompt: config.chatSystemPrompt,
     contextTokenBudget: config.contextTokenBudget,
     maxContextMessages: config.maxContextMessages,

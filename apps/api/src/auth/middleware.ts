@@ -1,6 +1,7 @@
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { getCookie, setCookie } from 'hono/cookie';
+import { getConnInfo } from '@hono/node-server/conninfo';
 import { randomUUID } from 'node:crypto';
 import type { AppEnv } from './contracts.js';
 import { AuthServiceError, resolveSessionPrincipal } from './service.js';
@@ -26,6 +27,48 @@ function isAnonToken(value: string): boolean {
 
 function stripAnonPrefix(value: string): string {
   return value.slice(ANONYMOUS_TOKEN_PREFIX.length);
+}
+
+/** Agrupa IPv6 por /64: el visitante puede rotar direcciones sueltas del mismo prefijo. */
+function normalizeIp(address: string): string {
+  const ip = address.trim().replace(/^::ffff:/i, '').toLowerCase();
+  if (!ip.includes(':')) return ip;
+  const [head, tail] = ip.split('::');
+  const headParts = head ? head.split(':') : [];
+  const tailParts = tail ? tail.split(':') : [];
+  const groups = ip.includes('::')
+    ? [...headParts, ...Array<string>(Math.max(0, 8 - headParts.length - tailParts.length)).fill('0'), ...tailParts]
+    : headParts;
+  return groups.slice(0, 4).join(':');
+}
+
+/**
+ * IP del visitante: la última entrada de X-Forwarded-For (la agrega Traefik; la primera la elige el cliente).
+ */
+function clientIp(c: Parameters<typeof getCookie>[0]): string {
+  const forwarded = c.req.header('x-forwarded-for');
+  const last = forwarded?.split(',').map((part) => part.trim()).filter(Boolean).pop();
+  if (last) return normalizeIp(last);
+  try {
+    const address = getConnInfo(c).remote.address;
+    if (address) return normalizeIp(address);
+  } catch {
+    // Sin socket (por ejemplo app.request en tests).
+  }
+  return 'unknown';
+}
+
+/** Principal anónimo: aísla conversaciones por sesión y comparte la cuota de IA por IP. */
+function anonymousPrincipal(c: Parameters<typeof getCookie>[0], sessionId: string) {
+  const { tokenLimit, period } = config.anonQuota;
+  return {
+    userId: sessionId,
+    aiQuotaScopeId: `ip:${clientIp(c)}`,
+    aiQuotaTokenLimit: tokenLimit,
+    aiQuotaPeriod: tokenLimit === null ? null : period,
+    email: null,
+    name: null,
+  };
 }
 
 function setSessionCookies(c: Parameters<typeof setCookie>[0], tokens: { accessToken: string; refreshToken: string }): void {
@@ -66,16 +109,7 @@ export const requirePrincipal = createMiddleware<AppEnv>(async (c, next) => {
   }
 
   if (token && isAnonToken(token)) {
-    const sessionId = stripAnonPrefix(token);
-    const principal = {
-      userId: sessionId,
-      aiQuotaScopeId: sessionId,
-      aiQuotaTokenLimit: null,
-      aiQuotaPeriod: null,
-      email: null,
-      name: null,
-    };
-    c.set('principal', principal);
+    c.set('principal', anonymousPrincipal(c, stripAnonPrefix(token)));
     c.set('accessToken', token);
     c.set('mcpAuth', parseMcpAuth(c.req.header('X-MCP-Auth')));
     await next();
@@ -88,8 +122,7 @@ export const requirePrincipal = createMiddleware<AppEnv>(async (c, next) => {
   }
 
   if (!config.authIntrospectUrl || (!token && !refreshCookie)) {
-    const sessionId = randomUUID();
-    c.set('principal', { userId: sessionId, aiQuotaScopeId: sessionId, aiQuotaTokenLimit: null, aiQuotaPeriod: null, email: null, name: null });
+    c.set('principal', anonymousPrincipal(c, randomUUID()));
     c.set('accessToken', '');
     c.set('mcpAuth', parseMcpAuth(c.req.header('X-MCP-Auth')));
     await next();

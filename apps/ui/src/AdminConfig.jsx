@@ -21,6 +21,7 @@ function tabValue(config, tab) {
   if (tab === 'Providers') return { providers: config.ai.providers };
   if (tab === 'Embeddings') return config.embeddingConfig ?? { model: '' };
   if (tab === 'Auth') return { authIntrospectUrl: config.authIntrospectUrl, authRefreshUrl: config.authRefreshUrl, authMapping: config.authMapping };
+  if (tab === 'AnonQuota') return config.anonQuota;
   return config.mcpConfig;
 }
 
@@ -107,7 +108,8 @@ export default function AdminConfig({ onBack }) {
       target.authIntrospectUrl = value.authIntrospectUrl;
       target.authRefreshUrl = value.authRefreshUrl;
       target.authMapping = value.authMapping;
-    } else target.mcpConfig = value;
+    } else if (name === 'AnonQuota') target.anonQuota = value;
+    else target.mcpConfig = value;
   }
 
   function changeTab(nextTab) {
