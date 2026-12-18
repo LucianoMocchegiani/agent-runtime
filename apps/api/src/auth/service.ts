@@ -103,6 +103,10 @@ function parseIntrospectBody(body: unknown, m: AuthMapping): Principal {
   }
   const aiQuotaTokenLimit = readQuotaTokenLimit(record, m.aiQuotaTokenLimit);
   const aiQuotaPeriod = readQuotaPeriod(record, m.aiQuotaPeriod);
+  if (aiQuotaTokenLimit === null && m.aiQuotaTokenLimit !== null) {
+    // shortcut: se repite mientras dure la identidad en caché de introspección (30 s); agregar dedupe por userId si molesta.
+    console.warn('[ai-quota-unconfigured]', JSON.stringify({ userId, field: m.aiQuotaTokenLimit }));
+  }
   if (aiQuotaTokenLimit !== null && aiQuotaPeriod === null) {
     throw new AuthServiceError(502, 'Introspect response must include aiQuotaPeriod when aiQuotaTokenLimit is set');
   }
