@@ -6,7 +6,7 @@ export type AgentProfileScope = (typeof AGENT_PROFILE_SCOPES)[number];
 /** Modelo completo `proveedor/modelo` seleccionado, o `null` si embeddings está deshabilitado. */
 export type EmbeddingConfig = { model: string } | null;
 /** Selección de modelos específicos para cada capacidad de un perfil. */
-export type AgentProfileModelConfig = { chat: string; realtime?: string };
+export type AgentProfileModelConfig = { chat: string; realtime?: string; reasoningEffort?: string };
 /** Ajustes independientes de la sesión de voz Realtime. */
 export type AgentProfileRealtimeConfig = {
   voice: string;

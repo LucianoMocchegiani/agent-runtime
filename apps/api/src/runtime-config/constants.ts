@@ -31,6 +31,14 @@ export const RUNTIME_CONFIG_SECRET_MASK = '********';
 /** Proveedores admitidos por el formato de configuración persistida. */
 export const RUNTIME_CONFIG_PROVIDER_NAMES = ['openai', 'openrouter', 'deepseek', 'nan'] as const;
 
+/** Niveles de razonamiento admitidos por proveedor; omitirlos deja el valor por defecto del proveedor. */
+export const AGENT_PROFILE_REASONING_EFFORTS = {
+  openai: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+  openrouter: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'],
+  deepseek: ['none', 'low', 'high', 'max'],
+  nan: ['none', 'low', 'medium', 'high'],
+} as const;
+
 /** Campos que forman parte del contrato configurable de chat en un perfil. */
 export const AGENT_PROFILE_CHAT_CONFIG_FIELDS = [
   'contextTokenBudget', 'maxContextMessages', 'maxOutputTokens', 'reserveOutputTokens',

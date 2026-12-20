@@ -31,9 +31,24 @@ export type ResolvedModel = ModelInfo & {
   languageModel: LanguageModel;
   /** Presupuesto total de contexto aplicado al modelo por la configuración del perfil. */
   contextWindowTokens: number;
+  /** Opciones del proveedor derivadas del perfil (por ahora, solo nivel de razonamiento). */
+  providerOptions?: ReasoningProviderOptions;
 };
 
+/** Únicas formas de opciones que el runtime genera: Chat Completions usa `reasoning_effort`; OpenRouter, `reasoning.effort`. */
+export type ReasoningProviderOptions =
+  | { openai: { reasoningEffort: string } }
+  | { openrouter: { reasoning: { effort: string } } };
+
 const cache = new Map<string, LanguageModel>();
+
+/** Traduce el nivel de razonamiento configurado al formato de cada proveedor. */
+function reasoningProviderOptions(provider: AiProvider, effort: string | undefined): ReasoningProviderOptions | undefined {
+  if (!effort) return undefined;
+  return provider === 'openrouter'
+    ? { openrouter: { reasoning: { effort } } }
+    : { openai: { reasoningEffort: effort } };
+}
 
 /** Lista los modelos configurados en proveedores que tienen una clave real, en orden de `AI_PROVIDERS`. */
 export function listModels(): ModelInfo[] {
@@ -51,9 +66,10 @@ export function listModels(): ModelInfo[] {
  * Resuelve exclusivamente el modelo elegido por el perfil de agente.
  * @param id Identificador completo `proveedor/modelo`.
  * @param fallbackContextWindow Ventana alternativa para modelos sin valor específico.
+ * @param reasoningEffort Nivel de razonamiento del perfil; si se omite se usa el default del proveedor.
  * @returns Modelo listo para usar o `null` si no está configurado/habilitado.
  */
-export function resolveModel(id: string | null | undefined, fallbackContextWindow: number): ResolvedModel | null {
+export function resolveModel(id: string | null | undefined, fallbackContextWindow: number, reasoningEffort?: string): ResolvedModel | null {
   const fullId = id?.trim() ?? '';
   const split = splitModelId(fullId);
   if (!split) {
@@ -82,5 +98,6 @@ export function resolveModel(id: string | null | undefined, fallbackContextWindo
     model: split.model,
     languageModel,
     contextWindowTokens: fallbackContextWindow,
+    providerOptions: reasoningProviderOptions(provider, reasoningEffort),
   };
 }
