@@ -6,6 +6,7 @@ const guides = {
     fields: [
       ['name', 'Nombre visible del perfil para identificarlo en la administración.'],
       ['model.chat / model.realtime', 'Modelos seleccionados para chat y voz Realtime. Chat usa el ID completo del proveedor (por ejemplo openai/gpt-4.1-mini); realtime usa un ID habilitado en el catálogo OpenAI. model.realtime es necesario para habilitar config.realtime.'],
+      ['model.reasoningEffort', 'Opcional. Nivel de razonamiento del modelo de chat. Valores admitidos según el proveedor: OpenAI none/minimal/low/medium/high/xhigh/max, OpenRouter none/minimal/low/medium/high/xhigh, DeepSeek none/low/high/max, NaN none/low/medium/high. Si se omite se usa el valor por defecto del modelo (en NaN, high). No aplica a Realtime.'],
       ['config.systemPrompt', 'Instrucción base multilínea compartida por chat y Realtime; admite hasta 100.000 caracteres. No incluyas secretos ni credenciales.'],
       ['config.mcpServers', 'Lista de nombres de servidores definidos en MCP que este perfil puede usar, por ejemplo ["work", "jira"]. Usá [] para deshabilitar todos. Si se omite, se conserva el comportamiento anterior y el perfil puede usar todos los MCP configurados.'],
       ['config.chat.contextTokenBudget', 'Presupuesto de contexto de respaldo en tokens para modelos de chat sin una ventana declarada en Provider.'],

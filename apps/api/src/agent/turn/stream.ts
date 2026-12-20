@@ -101,6 +101,7 @@ export async function streamPreparedAgentTurn(params: {
   try {
     const result = streamText({
       model: model.languageModel,
+      providerOptions: model.providerOptions,
       maxOutputTokens: outputTokenLimits.maxOutputTokens,
       system: systemPrompt,
       messages,

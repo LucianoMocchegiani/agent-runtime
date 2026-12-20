@@ -28,6 +28,7 @@ export async function initializeAgentProfilePersistence(value: Pool): Promise<vo
     name text NOT NULL,
     model_id text NOT NULL,
     realtime_model text NULL,
+    reasoning_effort text NULL,
     sort_order integer NOT NULL,
     config jsonb NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -35,6 +36,7 @@ export async function initializeAgentProfilePersistence(value: Pool): Promise<vo
     archived_at timestamptz NULL
   )`);
   await value.query('ALTER TABLE runtime.agent_profile_configs ADD COLUMN IF NOT EXISTS realtime_model text NULL');
+  await value.query('ALTER TABLE runtime.agent_profile_configs ADD COLUMN IF NOT EXISTS reasoning_effort text NULL');
   await value.query(`CREATE TABLE IF NOT EXISTS runtime.agent_profile_preferences (
     id text PRIMARY KEY,
     default_profile_id text NOT NULL,
@@ -110,7 +112,11 @@ function toDomain(row: any): AgentProfile {
   return {
     id: row.id,
     name: row.name,
-    model: { chat: row.model_id, ...(row.realtime_model ? { realtime: row.realtime_model } : {}) },
+    model: {
+      chat: row.model_id,
+      ...(row.realtime_model ? { realtime: row.realtime_model } : {}),
+      ...(row.reasoning_effort ? { reasoningEffort: row.reasoning_effort } : {}),
+    },
     config: profileConfig,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
@@ -164,8 +170,8 @@ export async function insertInitialDefaultProfile(profileId: string): Promise<vo
 /** Inserta un perfil previamente validado y devuelve el registro persistido. */
 export async function insertAgentProfile(input: AgentProfileWrite): Promise<AgentProfile> {
   const result = await db().query(
-    'INSERT INTO runtime.agent_profile_configs (id,name,model_id,realtime_model,sort_order,config) VALUES ($1,$2,$3,$4,0,$5) RETURNING *',
-    [randomUUID(), input.name, input.model.chat, input.model.realtime ?? null, JSON.stringify(input.config)],
+    'INSERT INTO runtime.agent_profile_configs (id,name,model_id,realtime_model,reasoning_effort,sort_order,config) VALUES ($1,$2,$3,$4,$5,0,$6) RETURNING *',
+    [randomUUID(), input.name, input.model.chat, input.model.realtime ?? null, input.model.reasoningEffort ?? null, JSON.stringify(input.config)],
   );
   return toDomain(result.rows[0]);
 }
@@ -173,8 +179,8 @@ export async function insertAgentProfile(input: AgentProfileWrite): Promise<Agen
 /** Actualiza un perfil activo y devuelve null si no existe o ya está archivado. */
 export async function updateAgentProfileRecord(id: string, input: AgentProfileWrite): Promise<AgentProfile | null> {
   const result = await db().query(
-    'UPDATE runtime.agent_profile_configs SET name=$2,model_id=$3,realtime_model=$4,config=$5,updated_at=now() WHERE id=$1 AND archived_at IS NULL RETURNING *',
-    [id, input.name, input.model.chat, input.model.realtime ?? null, JSON.stringify(input.config)],
+    'UPDATE runtime.agent_profile_configs SET name=$2,model_id=$3,realtime_model=$4,reasoning_effort=$5,config=$6,updated_at=now() WHERE id=$1 AND archived_at IS NULL RETURNING *',
+    [id, input.name, input.model.chat, input.model.realtime ?? null, input.model.reasoningEffort ?? null, JSON.stringify(input.config)],
   );
   return result.rows[0] ? toDomain(result.rows[0]) : null;
 }

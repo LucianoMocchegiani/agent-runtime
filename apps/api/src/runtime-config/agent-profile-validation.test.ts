@@ -139,6 +139,16 @@ test('realtime requiere un modelo y una voz publicados por Provider y rechaza ca
   }), /campos no admitidos: voice/);
 });
 
+test('valida reasoningEffort según el proveedor del modelo de chat', () => {
+  assert.equal(validateAgentProfileInput('Perfil', chatModel, validProfileConfig()).model.reasoningEffort, undefined);
+  assert.equal(validateAgentProfileInput('Perfil', { ...chatModel, reasoningEffort: 'high' }, validProfileConfig()).model.reasoningEffort, 'high');
+  assert.equal(validateAgentProfileInput('Perfil', { ...chatModel, reasoningEffort: 'minimal' }, validProfileConfig()).model.reasoningEffort, 'minimal');
+  // Cada proveedor valida solo sus niveles: deepseek no admite medium y openai no admite ultra.
+  assert.throws(() => validateAgentProfileInput('Perfil', { chat: 'openai/gpt-test', reasoningEffort: 'ultra' }, validProfileConfig()), /reasoningEffort/);
+  assert.throws(() => validateAgentProfileInput('Perfil', { ...chatModel, reasoningEffort: '' }, validProfileConfig()), /reasoningEffort/);
+  assert.throws(() => validateAgentProfileInput('Perfil', { ...chatModel, reasoningEffort: 5 }, validProfileConfig()), /reasoningEffort/);
+});
+
 test('rechaza perfiles incompletos, números fuera de rango y modelos deshabilitados', () => {
   const missingField = validProfileConfig();
   delete (missingField.chat as Record<string, unknown>).summaryTokenBudget;

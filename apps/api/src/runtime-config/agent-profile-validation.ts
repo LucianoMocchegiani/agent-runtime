@@ -23,6 +23,7 @@ import {
   AGENT_PROFILE_REALTIME_MAX_OUTPUT_TOKENS,
   AGENT_PROFILE_REALTIME_MAX_VAD_PREFIX_PADDING_MS,
   AGENT_PROFILE_REALTIME_MAX_VAD_SILENCE_DURATION_MS,
+  AGENT_PROFILE_REASONING_EFFORTS,
 } from './constants.js';
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -35,15 +36,24 @@ export function validateAgentProfileInput(name: unknown, rawModel: unknown, rawC
     throw new Error(`name debe tener entre 1 y ${AGENT_PROFILE_NAME_MAX_LENGTH} caracteres`);
   }
   if (!record(rawModel)) throw new Error('model debe ser un objeto');
-  const unsupportedModelFields = Object.keys(rawModel).filter((field) => !['chat', 'realtime'].includes(field));
+  const unsupportedModelFields = Object.keys(rawModel).filter((field) => !['chat', 'realtime', 'reasoningEffort'].includes(field));
   if (unsupportedModelFields.length) throw new Error(`model contiene campos no admitidos: ${unsupportedModelFields.join(', ')}`);
   if (typeof rawModel.chat !== 'string') throw new Error('model.chat debe ser un string');
   const chatModel = rawModel.chat.trim();
   if (!chatModel) throw new Error('model.chat es obligatorio');
   const slash = chatModel.indexOf('/');
-  const provider = slash > 0 ? config.ai.providers[chatModel.slice(0, slash) as keyof typeof config.ai.providers] : undefined;
+  const providerName = slash > 0 ? chatModel.slice(0, slash) : '';
+  const provider = slash > 0 ? config.ai.providers[providerName as keyof typeof config.ai.providers] : undefined;
   if (!provider?.models.chat.includes(chatModel.slice(slash + 1))) {
     throw new Error('El modelo de chat no está habilitado en la configuración del runtime');
+  }
+  let reasoningEffort: string | undefined;
+  if (Object.hasOwn(rawModel, 'reasoningEffort')) {
+    const allowed = AGENT_PROFILE_REASONING_EFFORTS[providerName as keyof typeof AGENT_PROFILE_REASONING_EFFORTS] ?? [];
+    if (typeof rawModel.reasoningEffort !== 'string' || !allowed.includes(rawModel.reasoningEffort as never)) {
+      throw new Error(`model.reasoningEffort para ${providerName} debe ser uno de: ${allowed.join(', ')}`);
+    }
+    reasoningEffort = rawModel.reasoningEffort;
   }
   let realtimeModel: string | undefined;
   if (Object.hasOwn(rawModel, 'realtime')) {
@@ -173,7 +183,11 @@ export function validateAgentProfileInput(name: unknown, rawModel: unknown, rawC
 
   return {
     name: name.trim(),
-    model: { chat: chatModel, ...(realtimeModel ? { realtime: realtimeModel } : {}) },
+    model: {
+      chat: chatModel,
+      ...(realtimeModel ? { realtime: realtimeModel } : {}),
+      ...(reasoningEffort ? { reasoningEffort } : {}),
+    },
     config: {
       systemPrompt: rawConfig.systemPrompt,
       chat: Object.fromEntries(AGENT_PROFILE_CHAT_CONFIG_FIELDS.map((field) => [field, chat[field]])) as AgentProfileWrite['config']['chat'],

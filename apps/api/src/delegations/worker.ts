@@ -84,7 +84,7 @@ async function processJob(job: DelegationJob, workerId: string): Promise<void> {
     const profile = await getAgentProfile(conversation.agentProfileId, true);
     if (!profile) throw new Error('profile_unavailable');
     if (!await canPrincipalSelectAgentProfile(profile, payload.accessToken, payload.principal.userId)) throw new Error('profile_forbidden');
-    const model = resolveModel(profile.model.chat, profile.config.chat.contextTokenBudget);
+    const model = resolveModel(profile.model.chat, profile.config.chat.contextTokenBudget, profile.model.reasoningEffort);
     if (!model) throw new Error('model_unavailable');
 
     turnLease = await acquireConversationTurn(payload.principal.userId, job.target_conversation_id);

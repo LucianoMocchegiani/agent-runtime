@@ -85,7 +85,7 @@ async function compactOmittedMessages(
       estimatedInputTokens: estimatePromptTokens({ system, prompt }),
       maxOutputTokens: runtimeSettings.summaryTokenBudget,
     });
-    const result = await generateText({ model: model.languageModel, maxOutputTokens: runtimeSettings.summaryTokenBudget, system, prompt });
+    const result = await generateText({ model: model.languageModel, providerOptions: model.providerOptions, maxOutputTokens: runtimeSettings.summaryTokenBudget, system, prompt });
     await settleAiModelCall(reservation, result.usage);
     settled = true;
     const { text } = result;

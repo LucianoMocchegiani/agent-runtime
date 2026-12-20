@@ -20,6 +20,21 @@ La asociación es una referencia sin FK entre esquemas. Runtime valida el perfil
 - Los perfiles archivados no se ofrecen para nuevas asignaciones, pero se conservan para las conversaciones que ya los usan. Runtime puede resolverlos para esos hilos.
 - Un cambio en la configuración del perfil se aplica a los próximos turnos. Un turno en curso conserva la instantánea con la que comenzó.
 
+## Nivel de razonamiento
+
+`model.reasoningEffort` es opcional y fija el esfuerzo de razonamiento de los modelos que lo admiten:
+
+```json
+{
+  "model": {
+    "chat": "nan/deepseek-v4-flash",
+    "reasoningEffort": "low"
+  }
+}
+```
+
+Los valores válidos dependen del proveedor del `model.chat` elegido: OpenAI `none|minimal|low|medium|high|xhigh|max`; OpenRouter `none|minimal|low|medium|high|xhigh`; DeepSeek `none|low|high|max`; NaN `none|low|medium|high`. Si se omite, se usa el valor por defecto del modelo (en NaN, `high`). Runtime lo traduce al parámetro de cada API: `reasoning_effort` en Chat Completions y `reasoning.effort` en OpenRouter y la Responses API de OpenAI. Aplica al chat y al resumen de contexto del turno; no aplica a Realtime ni a embeddings.
+
 ## MCP por perfil
 
 `config.mcpServers` es una lista opcional de nombres de servidores MCP definidos en la configuración global. Solo los servidores enumerados se conectan y sus herramientas se exponen en chat y voz; las rutas de aprobación también vuelven a validar contra ese conjunto. Usá `[]` para deshabilitar MCP en un perfil. Si se omite, se mantiene la compatibilidad con perfiles anteriores y se habilitan todos los MCP configurados.

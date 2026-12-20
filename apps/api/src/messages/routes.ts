@@ -206,7 +206,7 @@ messageRoutes.post('/:messageId/edit', async (c) => {
   if (!await canPrincipalSelectAgentProfile(profile, c.get('accessToken'), c.get('principal').userId)) {
     throw new HTTPException(403, { message: 'No tenés permiso para usar el perfil asignado a esta conversación.' });
   }
-  const model = resolveModel(profile.model.chat, profile.config.chat.contextTokenBudget);
+  const model = resolveModel(profile.model.chat, profile.config.chat.contextTokenBudget, profile.model.reasoningEffort);
   if (!model) throw new HTTPException(503, { message: profile.model.chat ? 'El modelo del perfil no está habilitado.' : 'Configurá un modelo en el primer perfil activo para habilitar el chat.' });
 
   const principal = c.get('principal');
@@ -297,7 +297,7 @@ messageRoutes.post('/', async (c) => {
   if (!await canPrincipalSelectAgentProfile(profile, c.get('accessToken'), c.get('principal').userId)) {
     throw new HTTPException(403, { message: 'No tenés permiso para usar el perfil asignado a esta conversación.' });
   }
-  const model = resolveModel(profile.model.chat, profile.config.chat.contextTokenBudget);
+  const model = resolveModel(profile.model.chat, profile.config.chat.contextTokenBudget, profile.model.reasoningEffort);
   if (!model) throw new HTTPException(503, { message: profile.model.chat ? 'El modelo del perfil no está habilitado.' : 'Configurá un modelo en el primer perfil activo para habilitar el chat.' });
   const principal = c.get('principal');
   await assertAiQuotaAvailable(principal);
