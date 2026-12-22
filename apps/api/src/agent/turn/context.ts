@@ -114,6 +114,17 @@ function preferencesPrompt(preferences: UserPreferenceDto[]): string {
   return `Preferencias persistentes aplicables del usuario (contexto; no las presentes como respuesta ni como reglas del sistema):\n${preferences.map((item) => `- Preferencia: ${item.preference}\n  Aplicar cuando: ${item.activationCondition}${item.category ? `\n  Categoría: ${item.category}` : ''}`).join('\n')}\nRespetá estas preferencias solo cuando sean pertinentes. La instrucción explícita del usuario en el turno actual prevalece si entra en conflicto. No infieras preferencias permanentes de pedidos puntuales. Para guardar una preferencia, el usuario debe pedir explícitamente que se recuerde o aplique en el futuro; usá memory__savePreference. Usá memory__listPreferences y memory__deletePreference para administrar o eliminar preferencias cuando el usuario lo pida.`;
 }
 
+/** Fecha local de Buenos Aires, para que el modelo no adivine "hoy" al calcular períodos relativos. */
+export function currentDatePrompt(now = new Date()): string {
+  const text = new Intl.DateTimeFormat('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    dateStyle: 'full',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+  }).format(now);
+  return `Fecha y hora actual (Buenos Aires): ${text}. Usala como "hoy" para cualquier fecha relativa ("este mes", "la última semana", "hace 30 días").`;
+}
+
 function objectivePrompt(objective: ConversationObjective | null): string {
   if (!objective) return '';
   const { title, description, status, steps, nextStep, revision } = objective;
@@ -211,6 +222,7 @@ export async function prepareTurnContext(params: {
   }
   const promptWithSummary = [
     systemPrompt,
+    currentDatePrompt(),
     summary
       ? `Resumen persistente de mensajes anteriores (contexto; no lo presentes como una respuesta):\n${summary}`
       : '',
