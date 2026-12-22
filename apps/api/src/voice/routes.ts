@@ -7,6 +7,7 @@ import { getAgentProfile } from '../runtime-config/agent-profiles.js';
 import { canPrincipalSelectAgentProfile } from '../runtime-config/agent-profile-access.js';
 import type { AgentProfileRealtimeConfig } from '../runtime-config/contracts.js';
 import { getContext } from '../messages/persistence.js';
+import { currentDatePrompt } from '../agent/turn/context.js';
 import { readJsonBody } from '../http/request-body.js';
 import { delegationEncryptionEnabled } from '../delegations/payload.js';
 import { executeRealtimeVoiceTool, listRealtimeVoiceTools } from './tool-bridge.js';
@@ -56,7 +57,7 @@ voiceRoutes.post('/session', async (c) => {
       if (message.role === 'tool') return `Herramienta ${message.toolName ?? 'tool'}: ${(JSON.stringify(message.toolResult) ?? 'null').slice(0, realtimeConfig.maxToolResultCharacters)}`;
       return `${message.role === 'user' ? 'Usuario' : 'Asistente'}: ${message.content.slice(0, realtimeConfig.maxMessageCharacters)}`;
     }).join('\n');
-    let instructions = agentProfile?.config.systemPrompt ?? 'Sos un asistente útil y claro.';
+    let instructions = `${agentProfile?.config.systemPrompt ?? 'Sos un asistente útil y claro.'}\n\n${currentDatePrompt()}`;
     if (delegationEncryptionEnabled()) {
       instructions += '\n\nDelegaciones: solo usá delegate_to_conversation cuando el usuario pidió explícitamente delegar esa tarea; no delegues autónomamente.';
     }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { GetContextResult } from '../../messages/contracts.js';
 import type { ResolvedModel } from '../../llm/provider.js';
-import { prepareTurnContext } from './context.js';
+import { currentDatePrompt, prepareTurnContext } from './context.js';
 
 const context: GetContextResult = {
   messages: [{
@@ -44,6 +44,13 @@ const common = {
   tools: {},
   images: [],
 };
+
+test('currentDatePrompt uses Buenos Aires date regardless of UTC day', () => {
+  // 01:30 UTC del 22 = 22:30 del 21 en Buenos Aires (UTC-3)
+  const prompt = currentDatePrompt(new Date('2026-12-22T01:30:00Z'));
+  assert.match(prompt, /21 de diciembre de 2026/);
+  assert.match(prompt, /22:30/);
+});
 
 test('prepares prompt, token limits and multimodal messages with applicable preferences', async () => {
   let preferenceQuery = '';
