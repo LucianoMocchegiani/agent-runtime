@@ -37,6 +37,8 @@
 
 .toolOutputDetails .toolResult { max-height: min(420px, 55vh); padding: 10px 12px; overflow: auto; background: rgba(0,0,0,0.18); border: 1px solid rgba(255,255,255,0.07); border-radius: var(--radius-sm); }
 
+.toolImage { display: block; max-width: min(100%, 420px); max-height: 360px; margin-bottom: 8px; object-fit: contain; border-radius: var(--radius-sm); }
+
 .toolPending { font-style: italic; }
 
 .toolRunning { border-color: rgba(79,195,247,0.35) !important; }

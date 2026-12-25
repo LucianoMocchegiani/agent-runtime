@@ -113,6 +113,10 @@ test('la lista de mensajes y la presentación de herramientas quedan separadas',
   assert.doesNotMatch(chatMessagesSource, /function DelegationCard|function formatToolOutput/);
   assert.match(toolMessagesSource, /function DelegationCard/);
   assert.match(toolMessagesSource, /function formatToolOutput/);
+
+  assert.match(toolMessagesSource, /function collectToolImages/);
+
+  assert.match(toolMessagesSource, /ChatStyles\.toolImage/);
   assert.match(toolMessagesSource, /function ToolStack/);
   assert.match(toolMessagesSource, /function collectToolMessages/);
   assert.match(toolMessagesSource, /ChatStyles\.delegationEvents/);
