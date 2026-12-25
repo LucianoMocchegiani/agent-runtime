@@ -80,6 +80,8 @@ export function ToolMessage({ message, onOpenConversation }) {
 
   const output = formatToolOutput(message.toolResult ?? message.content, message.toolName);
 
+  const images = collectToolImages(message.toolResult);
+
   const outputLines = output ? output.split('\n').length : 0;
 
   return (
@@ -102,13 +104,15 @@ export function ToolMessage({ message, onOpenConversation }) {
 
         ? <div className={[ChatStyles.toolResult, ChatStyles.toolPending].join(' ')}>Esperando respuesta…</div>
 
-        : output && (
+        : (output || images.length) && (
 
           <details className={ChatStyles.toolOutputDetails}>
 
-            <summary>Resultado · {outputLines} {outputLines === 1 ? 'línea' : 'líneas'}</summary>
+            <summary>Resultado · {images.length ? `${images.length} ${images.length === 1 ? 'imagen' : 'imágenes'}` : `${outputLines} ${outputLines === 1 ? 'línea' : 'líneas'}`}</summary>
 
-            <pre className={ChatStyles.toolResult}>{truncate(output, 12000)}</pre>
+            {images.map((image, index) => <img className={ChatStyles.toolImage} src={image} alt={`Imagen ${index + 1} del resultado`} key={`${message.id}-image-${index}`} />)}
+
+            {output && <pre className={ChatStyles.toolResult}>{truncate(output, 12000)}</pre>}
 
           </details>
 
@@ -342,6 +346,22 @@ function DelegationCard({ delegation, onOpenConversation }) {
 
 
 
+function collectToolImages(value) {
+
+  if (!value || typeof value !== 'object') return [];
+
+  const blocks = Array.isArray(value.content) ? value.content : Array.isArray(value.value) ? value.value : [];
+
+  return blocks
+
+    .filter(block => block?.type === 'image' && typeof block.data === 'string' && block.mimeType)
+
+    .map(block => `data:${block.mimeType};base64,${block.data}`);
+
+}
+
+
+
 function formatToolOutput(value, toolName, depth = 0) {
 
   if (value == null) return '';
@@ -397,6 +417,8 @@ function formatToolOutput(value, toolName, depth = 0) {
       .map(block => formatToolOutput(block.text, toolName, depth + 1));
 
     if (texts.length) return texts.join('\n');
+
+    if (collectToolImages(value).length) return '';
 
   }
 
