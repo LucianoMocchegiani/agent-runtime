@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import ChatStyles from './ChatHeader.module.css';
 import Icon from './Icon.jsx';
 
@@ -19,14 +18,13 @@ export default function ChatHeader({
   isChangingProfile,
   isLoading,
 }) {
-  const [titleWidth, setTitleWidth] = useState(null);
-
   return (
     <header className={ChatStyles.chatHeader}>
       <button className={ChatStyles.mobileMenuButton} type="button" onClick={onOpenSidebar} aria-label="Abrir conversaciones" title="Abrir conversaciones"><Icon name="menu" /></button>
+      <span className={ChatStyles.conversationBadge}><Icon name="chat" /></span>
       <div className={ChatStyles.conversationHeading}>
         {isEditingTitle ? (
-          <form className={ChatStyles.conversationTitleForm} style={titleWidth ? { width: `${titleWidth}px` } : undefined} onSubmit={saveConversationTitle}>
+          <form className={ChatStyles.conversationTitleForm} onSubmit={saveConversationTitle}>
             <input
               autoFocus
               value={titleDraft}
@@ -44,31 +42,31 @@ export default function ChatHeader({
             </div>
           </form>
         ) : (
-          <button
-            type="button"
-            className={ChatStyles.conversationTitle}
-            onClick={event => {
-              setTitleWidth(event.currentTarget.getBoundingClientRect().width);
-              startEditingTitle();
-            }}
-            title="Editar título de la conversación"
-            aria-label={`Editar título: ${conversationTitle || 'Sin título'}`}
-          >
-            {conversationTitle || 'Sin título'}
-          </button>
+          <span className={ChatStyles.conversationTitleRow}>
+            <button
+              type="button"
+              className={ChatStyles.conversationTitle}
+              onClick={startEditingTitle}
+              title="Editar título de la conversación"
+              aria-label={`Editar título: ${conversationTitle || 'Sin título'}`}
+            >
+              {conversationTitle || 'Sin título'}
+            </button>
+            <button type="button" className={ChatStyles.titleEditButton} onClick={startEditingTitle} title="Editar título de la conversación" aria-label="Editar título de la conversación"><Icon name="edit" /></button>
+          </span>
         )}
         <code className={ChatStyles.conversationId} title={`ID de conversación: ${conversationId}`}>{conversationId}</code>
-        {agentProfiles.length > 0 && (
-          <label className={ChatStyles.chatProfilePicker} title="Perfil usado en los próximos turnos">
-            Agente
-            <select value={agentProfileId} onChange={changeAgentProfile} disabled={isChangingProfile || isLoading}>
-              {!agentProfiles.some(profile => profile.id === agentProfileId) && agentProfileId && <option value={agentProfileId}>Perfil archivado</option>}
-              {agentProfiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-            </select>
-          </label>
-        )}
       </div>
       <span className={ChatStyles.headerSpacer} />
+      {agentProfiles.length > 0 && (
+        <label className={ChatStyles.chatProfilePicker} title="Perfil usado en los próximos turnos">
+          <Icon name="spark" />
+          <select value={agentProfileId} onChange={changeAgentProfile} disabled={isChangingProfile || isLoading}>
+            {!agentProfiles.some(profile => profile.id === agentProfileId) && agentProfileId && <option value={agentProfileId}>Perfil archivado</option>}
+            {agentProfiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
+          </select>
+        </label>
+      )}
     </header>
   );
 }
