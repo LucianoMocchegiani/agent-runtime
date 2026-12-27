@@ -1,6 +1,7 @@
 /* Global theme tokens and browser-level defaults. */
 /* Core theme and message styling */
 :root {
+  color-scheme: dark;
   --bg: #0b0d14;
   --bg-input: #12151f;
   --bg-error: #331;

@@ -282,6 +282,7 @@
   min-width: 0;
   max-width: min(180px, 18vw);
   padding: 6px 0;
+  color-scheme: dark;
   appearance: none;
   color: inherit;
   background: transparent;
@@ -297,8 +298,9 @@
 .chatProfilePicker select:focus-visible { outline: none; box-shadow: none; }
 .chatProfilePicker:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chatProfilePicker select option {
-  color: #fff;
-  background-color: #1a1e33;
+  padding: 6px 10px;
+  color: var(--text);
+  background-color: var(--bg-input);
 }
 .chatProfilePicker select:disabled { opacity: .65; cursor: not-allowed; }
 
