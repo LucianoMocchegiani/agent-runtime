@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 
 import ActivityDots from './ActivityDots.jsx';
 
+import Icon from './Icon.jsx';
+
 import client from './client.js';
 
 
@@ -93,6 +95,8 @@ export function ToolMessage({ message, onOpenConversation, onUseImage }) {
         <span className={ChatStyles.toolName}>{message.toolName || 'Herramienta'}</span>
 
         {message.status === 'running' && <span className={ChatStyles.toolStatus}><span className={ChatStyles.toolSpinner} />Ejecutando <ActivityDots /></span>}
+
+        {message.status === 'done' && <span className={[ChatStyles.toolStatus, ChatStyles.toolStatusDone].join(' ')}><Icon name="check" />Completado</span>}
 
         {message.status === 'cancelled' && <span className={ChatStyles.toolStatus}>Cancelada</span>}
 
