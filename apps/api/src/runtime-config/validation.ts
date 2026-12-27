@@ -34,9 +34,12 @@ function normalizeProvider(name: string, provider: any): void {
   const models = provider.models;
   if (!models || typeof models !== 'object' || Array.isArray(models)) throw new Error('Invalid models for ' + name);
   const chatModels = normalizeCatalog(models.chat, 'models.chat', name);
-  const normalizedModels: { chat: string[]; embeddings?: string[]; realtime?: string[] } = { chat: chatModels };
+  const normalizedModels: { chat: string[]; embeddings?: string[]; images?: string[]; realtime?: string[] } = { chat: chatModels };
   if (models.embeddings !== undefined) {
     normalizedModels.embeddings = normalizeCatalog(models.embeddings, 'models.embeddings', name, true);
+  }
+  if (models.images !== undefined) {
+    normalizedModels.images = normalizeCatalog(models.images, 'models.images', name, true);
   }
   if (models.realtime !== undefined) {
     if (name !== 'openai') throw new Error('Realtime models are currently supported only for OpenAI');
@@ -156,6 +159,23 @@ export function validateRuntimeSettings(value: unknown): RuntimeSettings {
     }
     embedding.model = modelId;
     v.embeddingConfig = { model: modelId };
+  }
+  v.imageConfig ??= null;
+  if (v.imageConfig !== null) {
+    const image = v.imageConfig;
+    if (!image || typeof image !== 'object' || Array.isArray(image) || typeof image.model !== 'string' || !image.model.trim()) {
+      throw new Error('Invalid imageConfig: provide a selected model as provider/model');
+    }
+    const modelId = image.model.trim();
+    const slash = modelId.indexOf('/');
+    if (slash <= 0 || slash === modelId.length - 1) throw new Error('Invalid imageConfig.model: expected provider/model');
+    const providerName = modelId.slice(0, slash);
+    const modelName = modelId.slice(slash + 1);
+    const provider = v.ai.providers[providerName];
+    if (!provider || !provider.models.images?.includes(modelName)) {
+      throw new Error(`imageConfig.model ${modelId} is not listed in ai.providers.${providerName}.models.images`);
+    }
+    v.imageConfig = { model: modelId };
   }
   if (Object.hasOwn(v, 'responseTokenReserve')) {
     throw new Error('responseTokenReserve is no longer supported; provide maxOutputTokens and reserveOutputTokens');

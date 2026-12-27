@@ -113,6 +113,24 @@ test('valida que el modelo de embeddings pertenezca al catálogo del proveedor',
   assert.equal(validateRuntimeSettings(disabled).embeddingConfig, null);
 });
 
+test('valida que el modelo de imágenes pertenezca al catálogo del proveedor', () => {
+  const enabled = validSettings();
+  enabled.ai.providers.openai.models.images = ['gpt-image-2.5-flare'];
+  enabled.imageConfig = { model: ' openai/gpt-image-2.5-flare ' };
+  assert.deepEqual(validateRuntimeSettings(enabled).imageConfig, { model: 'openai/gpt-image-2.5-flare' });
+
+  const missingCatalogModel = validSettings();
+  missingCatalogModel.ai.providers.openai.models.images = ['gpt-image-2.5-flare'];
+  missingCatalogModel.imageConfig = { model: 'openai/other' };
+  assert.throws(() => validateRuntimeSettings(missingCatalogModel), /is not listed.*models.images/);
+
+  const malformedModel = validSettings();
+  malformedModel.imageConfig = { model: 'gpt-image-2.5-flare' };
+  assert.throws(() => validateRuntimeSettings(malformedModel), /expected provider\/model/);
+
+  assert.equal(validateRuntimeSettings(validSettings()).imageConfig, null);
+});
+
 test('rechaza URLs de proveedor inválidas y proveedores/capacidades no permitidos', () => {
   const invalidUrl = validSettings();
   invalidUrl.ai.providers.openai.baseUrl = 'ftp://voice.local/v1';

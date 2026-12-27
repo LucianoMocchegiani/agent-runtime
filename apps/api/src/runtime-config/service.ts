@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { clearAuthCache } from '../auth/service.js';
 import { setEmbeddingConfig } from '../memory-search/service.js';
-import type { AgentProfile, EmbeddingConfig, RuntimeSettings } from './contracts.js';
+import type { AgentProfile, EmbeddingConfig, ImageConfig, RuntimeSettings } from './contracts.js';
 import {
   assignLegacyConversationsToDefaultProfile,
   getPersistedRuntimeConfigVersion,
@@ -16,6 +16,7 @@ import { RUNTIME_CONFIG_RELOAD_INTERVAL_MS } from './constants.js';
 import { validateRuntimeSettings } from './validation.js';
 
 let embeddingConfig: EmbeddingConfig = null;
+let imageConfig: ImageConfig = null;
 let appliedVersion = 0;
 
 async function applyEmbeddingProviderSettings(settings: RuntimeSettings): Promise<void> {
@@ -52,6 +53,7 @@ function currentSettings(): RuntimeSettings {
     summariesEnabled: config.summariesEnabled,
     summaryTokenBudget: config.summaryTokenBudget,
     embeddingConfig,
+    imageConfig,
   };
 }
 
@@ -67,6 +69,7 @@ async function applyPersistedSettings(payload: unknown, version: number): Promis
   if (authSettingsChanged(next)) clearAuthCache();
   Object.assign(config, next);
   embeddingConfig = next.embeddingConfig;
+  imageConfig = next.imageConfig;
   await applyEmbeddingProviderSettings(next);
   appliedVersion = version;
 }
@@ -147,6 +150,7 @@ export async function saveRuntimeSettings(value: unknown, expectedVersion?: numb
   if (authSettingsChanged(validated)) clearAuthCache();
   Object.assign(config, validated);
   embeddingConfig = validated.embeddingConfig;
+  imageConfig = validated.imageConfig;
   await applyEmbeddingProviderSettings(validated);
   appliedVersion = version;
   return version;

@@ -43,7 +43,7 @@ export const AGENT_PROFILE_REASONING_EFFORTS = {
 export const AGENT_PROFILE_CHAT_CONFIG_FIELDS = [
   'contextTokenBudget', 'maxContextMessages', 'maxOutputTokens', 'reserveOutputTokens',
   'contextSafetyTokens', 'maxToolSteps', 'llmTraceRequests', 'summariesEnabled', 'summaryTokenBudget',
-  'confirmUserOnlyTools',
+  'confirmUserOnlyTools', 'imageGeneration',
 ] as const;
 
 /** Campos enteros de perfil que deben ser mayores que cero y respetar el límite máximo. */

@@ -2,6 +2,7 @@ import { type Tool } from 'ai';
 import { buildConversationTools } from './conversations.js';
 import type { AgentToolContext } from './context.js';
 import { buildDelegationTools } from './delegations.js';
+import { buildImageTools } from './images.js';
 import { buildMemoryTools } from './memory.js';
 import { buildObjectiveTools } from './objectives.js';
 
@@ -23,6 +24,7 @@ export function buildAgentTools(
     ...buildConversationTools(context),
     ...buildMemoryTools(context),
     ...buildObjectiveTools(context),
+    ...buildImageTools(context),
     ...(context.delegationEnabled ? buildDelegationTools(context) : {}),
   };
 

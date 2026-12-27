@@ -5,6 +5,8 @@ export type AgentProfileScope = (typeof AGENT_PROFILE_SCOPES)[number];
 
 /** Modelo completo `proveedor/modelo` seleccionado, o `null` si embeddings está deshabilitado. */
 export type EmbeddingConfig = { model: string } | null;
+/** Modelo completo `proveedor/modelo` seleccionado para generar imágenes, o `null` si está deshabilitado. */
+export type ImageConfig = { model: string } | null;
 /** Selección de modelos específicos para cada capacidad de un perfil. */
 export type AgentProfileModelConfig = { chat: string; realtime?: string; reasoningEffort?: string };
 /** Ajustes independientes de la sesión de voz Realtime. */
@@ -31,7 +33,7 @@ export type AgentProfileRealtimeConfig = {
   };
 };
 /** Ajustes de generación y contexto que pertenecen al chat. */
-export type AgentProfileChatConfig = Pick<ChatConfig, 'contextTokenBudget' | 'maxContextMessages' | 'maxOutputTokens' | 'reserveOutputTokens' | 'contextSafetyTokens' | 'maxToolSteps' | 'llmTraceRequests' | 'summariesEnabled' | 'summaryTokenBudget'> & { confirmUserOnlyTools: boolean };
+export type AgentProfileChatConfig = Pick<ChatConfig, 'contextTokenBudget' | 'maxContextMessages' | 'maxOutputTokens' | 'reserveOutputTokens' | 'contextSafetyTokens' | 'maxToolSteps' | 'llmTraceRequests' | 'summariesEnabled' | 'summaryTokenBudget'> & { confirmUserOnlyTools: boolean; imageGeneration: boolean };
 /** Configuración de perfil: prompt compartido más límites específicos de cada modalidad. */
 export type AgentProfileConfig = {
   systemPrompt: string;
@@ -45,7 +47,7 @@ export type AgentProfileConfig = {
 /** Perfil persistido que fija modelos y parámetros de comportamiento para un hilo. */
 export type AgentProfile = { id: string; name: string; model: AgentProfileModelConfig; config: AgentProfileConfig; createdAt: string; updatedAt: string };
 /** Ajustes efectivos del runtime: infraestructura global y valores de chat heredados. */
-export type RuntimeSettings = Pick<ChatConfig, 'ai' | 'mcpConfig' | 'authIntrospectUrl' | 'authRefreshUrl' | 'authMapping' | 'anonQuota' | 'chatSystemPrompt' | 'contextTokenBudget' | 'maxContextMessages' | 'maxOutputTokens' | 'reserveOutputTokens' | 'contextSafetyTokens' | 'maxToolSteps' | 'llmTraceRequests' | 'summariesEnabled' | 'summaryTokenBudget'> & { embeddingConfig: EmbeddingConfig; confirmUserOnlyTools?: boolean };
+export type RuntimeSettings = Pick<ChatConfig, 'ai' | 'mcpConfig' | 'authIntrospectUrl' | 'authRefreshUrl' | 'authMapping' | 'anonQuota' | 'chatSystemPrompt' | 'contextTokenBudget' | 'maxContextMessages' | 'maxOutputTokens' | 'reserveOutputTokens' | 'contextSafetyTokens' | 'maxToolSteps' | 'llmTraceRequests' | 'summariesEnabled' | 'summaryTokenBudget'> & { embeddingConfig: EmbeddingConfig; imageConfig: ImageConfig; confirmUserOnlyTools?: boolean; imageGeneration?: boolean };
 
 /** Entrada normalizada lista para crear o actualizar un perfil persistido. */
 export type AgentProfileWrite = { name: string; model: AgentProfileModelConfig; config: AgentProfileConfig };

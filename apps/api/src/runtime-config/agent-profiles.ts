@@ -79,6 +79,7 @@ export async function seedDefaultAgentProfile(): Promise<void> {
       summariesEnabled: config.summariesEnabled,
       summaryTokenBudget: config.summaryTokenBudget,
       confirmUserOnlyTools: true,
+      imageGeneration: false,
     },
   };
   const initialChatModel = AI_PROVIDERS.flatMap((provider) =>

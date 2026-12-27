@@ -29,6 +29,8 @@ async function prepareVoiceTools(c: Context<AppEnv>) {
     conversationId,
     delegationEnabled: delegationEncryptionEnabled(),
     confirmUserOnlyTools: false,
+    imageGeneration: settings.imageGeneration === true,
+    imageConfig: settings.imageConfig,
   });
   return { ...prepared, conversationId, userId: c.get('principal').userId };
 }
