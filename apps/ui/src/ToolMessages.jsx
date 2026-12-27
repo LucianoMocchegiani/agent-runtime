@@ -28,7 +28,7 @@ export function collectToolMessages(messages, startIndex) {
 
 
 
-export function ToolStack({ messages, onOpenConversation }) {
+export function ToolStack({ messages, onOpenConversation, onUseImage }) {
 
   const names = [...new Set(messages.map(message => message.toolName || 'Herramienta'))];
 
@@ -60,7 +60,7 @@ export function ToolStack({ messages, onOpenConversation }) {
 
       <div className={ChatStyles.toolStackItems}>
 
-        {messages.map(message => <ToolMessage key={message.id} message={message} onOpenConversation={onOpenConversation} />)}
+        {messages.map(message => <ToolMessage key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} />)}
 
       </div>
 
@@ -72,7 +72,7 @@ export function ToolStack({ messages, onOpenConversation }) {
 
 
 
-export function ToolMessage({ message, onOpenConversation }) {
+export function ToolMessage({ message, onOpenConversation, onUseImage }) {
 
   const delegation = message.toolName === 'delegate_to_conversation' ? parseDelegation(message.toolResult) : null;
 
@@ -110,7 +110,7 @@ export function ToolMessage({ message, onOpenConversation }) {
 
             <summary>Resultado · {images.length ? `${images.length} ${images.length === 1 ? 'imagen' : 'imágenes'}` : `${outputLines} ${outputLines === 1 ? 'línea' : 'líneas'}`}</summary>
 
-            {images.map((image, index) => <ToolImage src={image} alt={`Imagen ${index + 1} del resultado`} index={index} key={`${message.id}-image-${index}`} />)}
+            {images.map((image, index) => <ToolImage src={image} alt={`Imagen ${index + 1} del resultado`} index={index} onUseImage={onUseImage} key={`${message.id}-image-${index}`} />)}
 
             {output && <pre className={ChatStyles.toolResult}>{truncate(output, 12000)}</pre>}
 
@@ -351,7 +351,7 @@ function imageFileName(src, index) {
   return `imagen-${index + 1}.${match ? match[1].replace(/^jpeg$/, 'jpg') : 'png'}`;
 }
 
-function ToolImage({ src, alt, index }) {
+export function ToolImage({ src, alt, index, onUseImage }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -366,17 +366,28 @@ function ToolImage({ src, alt, index }) {
       Descargar
     </a>
   );
+  const useAction = onUseImage && (
+    <button type="button" className={ChatStyles.toolImageDownload} onClick={() => onUseImage(src, imageFileName(src, index))}>
+      Usar como contexto
+    </button>
+  );
+  const actions = (
+    <div className={ChatStyles.toolImageActions}>
+      {download}
+      {useAction}
+    </div>
+  );
 
   return (
     <>
       <div className={ChatStyles.toolImageWrap}>
         <img className={ChatStyles.toolImage} src={src} alt={alt} onClick={() => setOpen(true)} />
-        {download}
+        {actions}
       </div>
       {open && (
         <div className={ChatStyles.toolImageOverlay} role="dialog" aria-modal="true" aria-label={alt} onClick={() => setOpen(false)}>
           <img className={ChatStyles.toolImageFull} src={src} alt={alt} onClick={(event) => event.stopPropagation()} />
-          {download}
+          {actions}
         </div>
       )}
     </>

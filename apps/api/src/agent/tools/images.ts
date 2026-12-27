@@ -12,7 +12,7 @@ export function buildImageTools({ imageGeneration, imageConfig }: AgentToolConte
   return {
     image_generate: tool({
       description:
-        'Genera una imagen a partir de un prompt de texto y la devuelve como bloque de imagen. Usala solo cuando el usuario pida explícitamente crear, dibujar o generar una imagen.',
+        'Genera una imagen a partir de un prompt de texto y la devuelve como bloque de imagen. Usala solo cuando el usuario pida explícitamente crear, dibujar o generar una imagen. Vos no podés ver la imagen que generás: si el usuario te pide algo sobre una imagen (corregirla, describirla, usarla de referencia), pedile que la adjunte con "Usar como contexto" en la tarjeta de la imagen.',
       inputSchema: jsonSchema<{ prompt: string }>({
         type: 'object',
         properties: {
@@ -35,17 +35,12 @@ export function buildImageTools({ imageGeneration, imageConfig }: AgentToolConte
           content: [{ type: 'image' as const, data: result.image.base64, mimeType: result.image.mediaType }],
         };
       },
-      toModelOutput: ({ output }) => {
-        const content = (output as { content: Array<{ type: string; data: string; mimeType: string }> }).content;
-        return {
-          type: 'content' as const,
-          value: content.map((part) => ({
-            type: 'image-data' as const,
-            data: part.data,
-            mediaType: part.mimeType,
-          })),
-        };
-      },
+      // El resultado no vuelve al modelo como imagen: los proveedores rechazan
+      // imágenes dentro de un tool-result. La imagen queda en toolResult para la UI.
+      toModelOutput: () => ({
+        type: 'text' as const,
+        value: 'Imagen generada y mostrada al usuario. Vos no podés verla. Si el usuario te pide algo sobre esa imagen (corregirla, describirla, usarla), pedile que la adjunte con "Usar como contexto" en la tarjeta de la imagen.',
+      }),
     }),
   };
 }

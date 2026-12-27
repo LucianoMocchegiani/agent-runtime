@@ -109,7 +109,7 @@ test('la lista de mensajes y la presentación de herramientas quedan separadas',
   assert.doesNotMatch(chatSource, /formatToolOutput/);
   assert.match(chatTurnSource, /status: 'done', toolName: name, toolResult: output/);
   assert.match(chatMessagesSource, /export function MessageList/);
-  assert.match(chatMessagesSource, /import \{ collectToolMessages, ToolMessage, ToolStack \} from '\.\/ToolMessages\.jsx'/);
+  assert.match(chatMessagesSource, /import \{ collectToolMessages, ToolImage, ToolMessage, ToolStack \} from '\.\/ToolMessages\.jsx'/);
   assert.doesNotMatch(chatMessagesSource, /function DelegationCard|function formatToolOutput/);
   assert.match(toolMessagesSource, /function DelegationCard/);
   assert.match(toolMessagesSource, /function formatToolOutput/);
@@ -135,6 +135,14 @@ test('la respuesta parcial interrumpida se conserva y se identifica en el histor
   assert.match(chatTurnSource, /status: 'interrupted'/);
   assert.match(chatHistorySource, /item\.status === 'interrupted' && item\.content === message\.content/);
   assert.match(chatMessagesSource, /Respuesta interrumpida; contenido parcial/);
+});
+
+test('las imágenes de herramientas se pueden reusar como contexto', () => {
+  assert.match(chatSource, /onUseImage=\{addImageDataUrl\}/);
+  assert.match(chatMessagesSource, /onUseImage=\{onUseImage\}/);
+  assert.match(toolMessagesSource, /Usar como contexto/);
+  assert.match(chatAttachmentsSource, /addImageDataUrl/);
+  assert.match(chatMessagesSource, /<ToolImage src=\{imageDataUrl\}/);
 });
 
 test('el renderizado de Markdown queda separado de las burbujas y la lista de mensajes', () => {

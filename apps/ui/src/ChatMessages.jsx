@@ -6,7 +6,7 @@ import Icon from './Icon.jsx';
 
 import MarkdownContent from './MarkdownContent.jsx';
 
-import { collectToolMessages, ToolMessage, ToolStack } from './ToolMessages.jsx';
+import { collectToolMessages, ToolImage, ToolMessage, ToolStack } from './ToolMessages.jsx';
 
 
 
@@ -36,15 +36,15 @@ export function ThinkingIndicator() {
 
 
 
-export function MessageList({ messages, onOpenConversation, onEditMessage }) {
+export function MessageList({ messages, onOpenConversation, onUseImage, onEditMessage }) {
 
-  return renderMessageList(messages, onOpenConversation, onEditMessage);
+  return renderMessageList(messages, onOpenConversation, onUseImage, onEditMessage);
 
 }
 
 
 
-function renderMessageList(messages, onOpenConversation, onEditMessage) {
+function renderMessageList(messages, onOpenConversation, onUseImage, onEditMessage) {
 
   const rendered = [];
 
@@ -58,7 +58,7 @@ function renderMessageList(messages, onOpenConversation, onEditMessage) {
 
     if (!isStackableTool(message)) {
 
-      rendered.push(<MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onEditMessage={onEditMessage} />);
+      rendered.push(<MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onEditMessage={onEditMessage} />);
 
       index++;
 
@@ -76,9 +76,9 @@ function renderMessageList(messages, onOpenConversation, onEditMessage) {
 
     rendered.push(stack.messages.length > 1
 
-      ? <ToolStack key={`tool-stack-${message.id}`} messages={stack.messages} onOpenConversation={onOpenConversation} />
+      ? <ToolStack key={`tool-stack-${message.id}`} messages={stack.messages} onOpenConversation={onOpenConversation} onUseImage={onUseImage} />
 
-      : <MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onEditMessage={onEditMessage} />);
+      : <MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onEditMessage={onEditMessage} />);
 
   }
 
@@ -98,11 +98,11 @@ function isStackableTool(message) {
 
 
 
-function MessageBubble({ message, onOpenConversation, onEditMessage }) {
+function MessageBubble({ message, onOpenConversation, onUseImage, onEditMessage }) {
 
   if (message.role === 'tool') {
 
-    return <ToolMessage message={message} onOpenConversation={onOpenConversation} />;
+    return <ToolMessage message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} />;
 
   }
 
@@ -116,7 +116,7 @@ function MessageBubble({ message, onOpenConversation, onEditMessage }) {
 
       {(message.imageDataUrls ?? (message.imageDataUrl ? [message.imageDataUrl] : [])).map((imageDataUrl, index) => (
 
-        <img className={ChatStyles.messageImage} src={imageDataUrl} alt={`Imagen adjunta ${index + 1}`} key={`${message.id}-image-${index}`} />
+        <ToolImage src={imageDataUrl} alt={`Imagen adjunta ${index + 1}`} index={index} onUseImage={onUseImage} key={`${message.id}-image-${index}`} />
 
       ))}
 

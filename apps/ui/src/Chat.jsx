@@ -34,6 +34,7 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
     isAttachMenuOpen,
     setIsAttachMenuOpen,
     clearImages,
+    addImageDataUrl,
     removeImage,
     handlePaste,
     handleFileSelection,
@@ -141,7 +142,7 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
           messages={messages}
           onResolved={() => loadMessages({ preserveHistory: true })}
         />
-        <MessageList messages={messages} onOpenConversation={onOpenConversation} onEditMessage={!isLoading && !isDelegatedActive && !handsFreeMode && images.length === 0 ? startEditingMessage : null} />
+        <MessageList messages={messages} onOpenConversation={onOpenConversation} onUseImage={addImageDataUrl} onEditMessage={!isLoading && !isDelegatedActive && !handsFreeMode && images.length === 0 ? startEditingMessage : null} />
         {isLoading && (
           <div className={ChatStyles.thinkingSlot}>
             {activity === 'thinking' && <ThinkingIndicator />}
