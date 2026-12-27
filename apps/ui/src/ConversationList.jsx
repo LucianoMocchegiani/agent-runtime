@@ -125,12 +125,12 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
       <div className={styles.sidebarToolbar}>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenIdentity} aria-label="Identidad de acceso" title="Configurar Bearer de acceso"><Icon name="key" /><span>Acceso</span></button>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenMemory} aria-label="Preferencias" title="Ver y administrar preferencias guardadas"><Icon name="memory" /><span>Preferencias</span></button>
-        <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenMcpConnections} aria-label="Conexiones MCP" title="Conectar servidores MCP con OAuth"><span aria-hidden="true">↔</span><span>MCP</span></button>
+        <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenMcpConnections} aria-label="Conexiones MCP" title="Conectar servidores MCP con OAuth"><Icon name="link" /><span>MCP</span></button>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenAdmin} aria-label="Configuración" title="Configuración del runtime"><Icon name="settings" /><span>Configuración</span></button>
       </div>
       <div className={styles.conversationHeadingRow}>
         <h2 className={styles.conversationHeading}>Conversaciones</h2>
-        <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={handleNew} disabled={busyId === 'new'} aria-label="Nueva conversación" title="Crear una nueva conversación"><Icon name="plus" /></button>
+        <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={handleNew} disabled={busyId === 'new'} aria-label="Nueva conversación" title="Crear una nueva conversación"><Icon name="compose" /></button>
       </div>
       <div className={styles.conversationListTabs} role="tablist" aria-label="Conversaciones">
         <button type="button" role="tab" aria-selected={!showArchived} className={!showArchived ? styles.active : ''} onClick={() => { setShowArchived(false); setActionError(''); setActionNotice(''); }}>Activas</button>

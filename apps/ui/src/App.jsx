@@ -151,7 +151,7 @@ export default function App() {
           <button onClick={async () => {
             const conv = await client.conversations.create();
             selectConversation(conv.id);
-          }} title="Crear una conversación nueva"><Icon name="plus" /><span>Nuevo chat</span></button>
+          }} title="Crear una conversación nueva"><Icon name="compose" /><span>Nuevo chat</span></button>
         </div>
       ) : null}
     </div>
