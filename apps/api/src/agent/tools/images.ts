@@ -35,17 +35,12 @@ export function buildImageTools({ imageGeneration, imageConfig }: AgentToolConte
           content: [{ type: 'image' as const, data: result.image.base64, mimeType: result.image.mediaType }],
         };
       },
-      toModelOutput: ({ output }) => {
-        const content = (output as { content: Array<{ type: string; data: string; mimeType: string }> }).content;
-        return {
-          type: 'content' as const,
-          value: content.map((part) => ({
-            type: 'image-data' as const,
-            data: part.data,
-            mediaType: part.mimeType,
-          })),
-        };
-      },
+      // El resultado no vuelve al modelo como imagen: los proveedores rechazan
+      // imágenes dentro de un tool-result. La imagen queda en toolResult para la UI.
+      toModelOutput: () => ({
+        type: 'text' as const,
+        value: 'Imagen generada y mostrada al usuario.',
+      }),
     }),
   };
 }
