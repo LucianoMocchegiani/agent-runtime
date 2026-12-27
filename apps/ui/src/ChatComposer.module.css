@@ -329,7 +329,7 @@
 
 .composerRow:focus-within { border-color: rgba(108, 108, 245, .55); box-shadow: none; }
 
-.composerRow .messageInput { padding: 0 10px; min-height: 40px; max-height: calc(7.5em + 20px); }
+.composerRow .messageInput { padding: 10px; min-height: 0; max-height: calc(7.5em + 20px); }
 
 .attachButton {
   width: 40px; min-width: 40px; padding: 0;
@@ -366,5 +366,5 @@
 @media (max-width: 700px) {
   .composer { padding: 9px 9px max(9px, env(safe-area-inset-bottom)); }
   .composerRow { padding: 5px; }
-  .composerRow .messageInput { padding: 4px 8px; }
+  .composerRow .messageInput { padding: 8px; }
 }
