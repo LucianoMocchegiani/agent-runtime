@@ -62,6 +62,14 @@ const guides = {
     example: '{\n  "model": "openai/text-embedding-3-small"\n}',
     note: 'Para desactivar embeddings, dejá model vacío; al guardar se conserva como null. Cambiar de modelo vuelve a encolar documentos para reindexarlos y puede generar consumo/costo.',
   },
+  Images: {
+    intro: 'Modelo global para generar imágenes. La clave y la URL se toman del proveedor configurado. Estar configurado no expone la herramienta: cada perfil la habilita con config.chat.imageGeneration.',
+    fields: [
+      ['model', 'Modelo activo en formato proveedor/modelo, que debe estar declarado en ai.providers.<proveedor>.models.images. Por ejemplo, openai/gpt-image-2.5-flare.'],
+    ],
+    example: '{\n  "model": "openai/gpt-image-2.5-flare"\n}',
+    note: 'Para desactivar la generación, dejá model vacío; al guardar se conserva como null. La herramienta image_generate sólo se registra en los perfiles con config.chat.imageGeneration en true y con un modelo elegido acá.',
+  },
   MCP: {
     intro: 'Cada propiedad agrega un servidor MCP. El nombre admite letras, números, guion y guion bajo; las tools quedan como nombre__tool. La URL debe ser accesible desde agent-runtime.',
     fields: [
@@ -110,6 +118,7 @@ function linkedText(text) {
 
 export default function AdminConfigHelp({ tab }) {
   const guide = guides[tab];
+  if (!guide) return null;
   return <aside className={styles.guide} aria-label={`Ayuda de configuración: ${tab}`}>
     <h3>Guía de esta pestaña</h3>
     <p>{guide.intro}</p>
