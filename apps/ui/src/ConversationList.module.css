@@ -30,7 +30,7 @@
 .conversationListTabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 6px 10px 8px; border-bottom: 1px solid var(--border); }
 .conversationListTabs button { min-height: 36px; color: var(--text-muted); background: transparent; border: 1px solid transparent; border-radius: var(--radius-sm); cursor: pointer; font: inherit; font-size: 12px; }
 .conversationListTabs button:hover { background: rgba(255,255,255,.05); }
-.conversationListTabs button.active { color: var(--text); background: rgba(79,195,247,.1); border-color: rgba(79,195,247,.35); }
+.conversationListTabs button.active { color: var(--text); background: rgba(108, 108, 245,.1); border-color: rgba(108, 108, 245,.35); }
 .conversationListState { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; color: var(--text-muted); font-size: 12px; text-align: center; overflow-wrap: anywhere; }
 .conversationListMessage { display: flex; align-items: flex-start; gap: 8px; margin: 8px 10px 0; padding: 8px 10px; border-radius: var(--radius-sm); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
 .conversationListMessage > span { flex: 1; min-width: 0; }
@@ -55,7 +55,7 @@
 .reorderButtons button:hover:not(:disabled) { color: var(--accent); background: rgba(255,255,255,.08); }
 .reorderButtons button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .reorderButtons button:disabled { opacity: .3; cursor: not-allowed; }
-.convItem.active { background: rgba(79,195,247,0.1); border-left: 3px solid var(--accent); }
+.convItem.active { background: rgba(108, 108, 245,0.1); border-left: 3px solid var(--accent); }
 .convSelect {
   display: flex;
   flex: 1 1 auto;
@@ -74,7 +74,7 @@
 .convTitle { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .convDate { color: var(--text-dim); font-size: 11px; white-space: nowrap; }
 .convActivity { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; color: var(--accent); font-size: 10px; white-space: nowrap; }
-.convActivityDot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px rgba(79,195,247,.7); animation: activity-pulse 1.4s ease-in-out infinite; }
+.convActivityDot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px rgba(108, 108, 245,.7); animation: activity-pulse 1.4s ease-in-out infinite; }
 @keyframes activity-pulse { 50% { opacity: .45; } }
 
 .sidebar { flex: 0 0 280px; min-width: 0; }

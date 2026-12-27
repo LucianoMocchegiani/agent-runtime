@@ -1,20 +1,20 @@
 /* Global theme tokens and browser-level defaults. */
 /* Core theme and message styling */
 :root {
-  --bg: #1a1a2e;
-  --bg-input: #16213e;
+  --bg: #0b0d14;
+  --bg-input: #12151f;
   --bg-error: #331;
-  --text: #e0e0e0;
-  --text-muted: #a0a6b3;
+  --text: #dfe3ee;
+  --text-muted: #98a0b5;
   --text-strong: #f4f6fb;
-  --text-dim: #777f91;
-  --border: #33394d;
-  --border-input: #454d63;
-  --accent: #4fc3f7;
-  --accent-hover: #81d4fa;
-  --user-bubble: #1e3a5f;
-  --assistant-bubble: #2a2a40;
-  --tool-bubble: #22283d;
+  --text-dim: #7c84a0;
+  --border: #232838;
+  --border-input: #333a4e;
+  --accent: #6c6cf5;
+  --accent-hover: #8585ff;
+  --user-bubble: #4250d8;
+  --assistant-bubble: #171b28;
+  --tool-bubble: #12161f;
   --error-text: #ff9999;
   --danger: #e53935;
   --danger-hover: #c62828;
