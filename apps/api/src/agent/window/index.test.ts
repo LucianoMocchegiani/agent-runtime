@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Tool } from 'ai';
 import type { MessageDto } from '../../messages/contracts.js';
-import { buildModelMessages, resolveOutputTokenLimits, selectModelContext } from './index.js';
+import { buildModelMessages, resolveOutputTokenLimits, selectModelContext, shrinkToolContent } from './index.js';
 
 function message(
   id: string,
@@ -157,6 +157,19 @@ test('accounts for system instructions, tools, and response/safety reserves befo
   });
 
   assert.deepEqual(result, [{ role: 'user', content: 'new' }]);
+});
+
+test('shrinkToolContent summarizes image blocks instead of dumping base64', () => {
+  const output = { content: [{ type: 'image', data: 'iVBORw0KGgo'.repeat(200), mimeType: 'image/png' }] };
+
+  const shrunk = shrinkToolContent('image_generate', output, true);
+
+  assert.equal(shrunk, 'image_generate → 1 imagen(es) (image/png)');
+  assert.ok(shrunk.length < 80);
+});
+
+test('shrinkToolContent preserves text results unchanged', () => {
+  assert.equal(shrinkToolContent('lookup', { items: [1, 2, 3] }, true), 'lookup → {"items":[1,2,3]}');
 });
 
 test('keeps the output maximum independent from the context reservation', () => {

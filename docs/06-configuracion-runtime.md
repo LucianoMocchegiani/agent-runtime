@@ -20,9 +20,15 @@ Una URL vacía desactiva la introspección y deja todas las rutas `/v1` en modo 
 
 La selección de embeddings se guarda en `runtime.config` como `embeddingConfig: { "model": "proveedor/modelo" }`; desde Administración → Embedding solo se configura ese modelo. La clave API y la URL base se toman del proveedor seleccionado, y el modelo debe figurar en su catálogo `models.embeddings`. Runtime entrega las credenciales resueltas al módulo Memory sin exponerlas en la pestaña Embedding. La configuración anterior se migra automáticamente si sus credenciales y endpoint coinciden con un proveedor configurado; de lo contrario, hay que mover esa clave/URL a Provider antes de actualizar. El worker de indexación corre como tarea de fondo dentro del proceso de la API. No hay endpoint interno, token compartido ni llamada HTTP entre Memory y Runtime.
 
+## Imágenes
+
+La generación de imágenes usa una selección global análoga a embeddings: `runtime.config` guarda `imageConfig: { "model": "proveedor/modelo" }` (o `null` para deshabilitarla) y el modelo debe figurar en `models.images` del proveedor. Se edita en Administración → Imagen. La clave y la URL base se toman del proveedor seleccionado.
+
+La activación es **por perfil**: `config.chat.imageGeneration` (boolean, por defecto `false`). Solo los perfiles con ese flag en `true` reciben la tool `image_generate`; con `imageConfig: null` o el flag apagado, la tool no se expone. Los turnos de delegación no la habilitan aunque el perfil la tenga.
+
 ## Proveedores y modelos
 
-Los proveedores se configuran desde Administración → Provider. `models.chat` contiene los modelos que pueden seleccionarse en perfiles; `models.embeddings` declara los modelos disponibles para la búsqueda semántica; los modelos de conversación hablada son un catálogo separado (`models.realtime`) y solo se admite actualmente para OpenAI. No hay un modelo de chat global en la configuración runtime: cada perfil selecciona el suyo. La pestaña Embedding selecciona un modelo con el ID completo `proveedor/modelo`; Runtime usa las credenciales y URL base de ese proveedor. Las ventanas de contexto no se mantienen por modelo: cada perfil aplica `contextTokenBudget` como límite de contexto.
+Los proveedores se configuran desde Administración → Provider. `models.chat` contiene los modelos que pueden seleccionarse en perfiles; `models.embeddings` declara los modelos disponibles para la búsqueda semántica; `models.images` declara los modelos disponibles para generación de imágenes; los modelos de conversación hablada son un catálogo separado (`models.realtime`) y solo se admite actualmente para OpenAI. No hay un modelo de chat global en la configuración runtime: cada perfil selecciona el suyo. La pestaña Embedding selecciona un modelo con el ID completo `proveedor/modelo`; Runtime usa las credenciales y URL base de ese proveedor. Las ventanas de contexto no se mantienen por modelo: cada perfil aplica `contextTokenBudget` como límite de contexto.
 
 En OpenAI, `baseUrl` está al nivel del proveedor y se comparte entre el SDK de chat y las llamadas Realtime del backend. También determina el endpoint Realtime al que se conecta el navegador; un proxy personalizado debe ser compatible con ambas APIs.
 

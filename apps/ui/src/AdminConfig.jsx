@@ -8,6 +8,7 @@ const TABS = [
   { id: 'Profiles', label: 'Profiles' },
   { id: 'Providers', label: 'Provider' },
   { id: 'Embeddings', label: 'Embedding' },
+  { id: 'Images', label: 'Imagen' },
   { id: 'MCP', label: 'MCP' },
   { id: 'Auth', label: 'Auth' },
   { id: 'AnonQuota', label: 'Anónimos' },
@@ -105,6 +106,7 @@ export default function AdminConfig({ onBack }) {
   function applyValue(target, name, value) {
     if (name === 'Providers') target.ai = { ...target.ai, providers: value.providers };
     else if (name === 'Embeddings') target.embeddingConfig = value?.model?.trim() ? { model: value.model.trim() } : null;
+    else if (name === 'Images') target.imageConfig = value?.model?.trim() ? { model: value.model.trim() } : null;
     else if (name === 'Auth') {
       target.authIntrospectUrl = value.authIntrospectUrl;
       target.authRefreshUrl = value.authRefreshUrl;

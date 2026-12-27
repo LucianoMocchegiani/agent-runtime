@@ -49,6 +49,8 @@ export async function streamAgentTurn(
     conversationId,
     delegationEnabled: delegationEncryptionEnabled(),
     confirmUserOnlyTools: runtimeSettings.confirmUserOnlyTools === true && !isDelegation,
+    imageGeneration: runtimeSettings.imageGeneration === true && !isDelegation,
+    imageConfig: runtimeSettings.imageConfig,
     signal: abortSignal,
   });
   const userOnlyToolNames = runtimeSettings.confirmUserOnlyTools === true && !isDelegation

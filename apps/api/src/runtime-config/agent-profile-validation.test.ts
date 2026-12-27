@@ -69,6 +69,18 @@ test('validates and normalizes profile access scopes', () => {
   }), /config.allowedScopes/);
 });
 
+test('image generation is opt-in per profile and defaults to off', () => {
+  const result = validateAgentProfileInput('Perfil', chatModel, validProfileConfig());
+  assert.equal(result.config.chat.imageGeneration, false);
+
+  const value = validProfileConfig();
+  (value.chat as Record<string, unknown>).imageGeneration = true;
+  assert.equal(validateAgentProfileInput('Perfil', chatModel, value).config.chat.imageGeneration, true);
+
+  (value.chat as Record<string, unknown>).imageGeneration = 'true';
+  assert.throws(() => validateAgentProfileInput('Perfil', chatModel, value), /Configuración de chat inválida/);
+});
+
 test('userOnly approvals can be explicitly disabled per profile', () => {
   const value = validProfileConfig();
   (value.chat as Record<string, unknown>).confirmUserOnlyTools = false;

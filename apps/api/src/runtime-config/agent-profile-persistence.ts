@@ -77,6 +77,7 @@ function normalizeChat(value: Record<string, unknown>): AgentProfileConfig['chat
     ...value,
     ...Object.fromEntries(AGENT_PROFILE_CHAT_CONFIG_FIELDS.map((field) => [field, value[field]])),
     confirmUserOnlyTools: value.confirmUserOnlyTools ?? true,
+    imageGeneration: value.imageGeneration ?? false,
   } as unknown as AgentProfileConfig['chat'];
 }
 

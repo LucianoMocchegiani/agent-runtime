@@ -10,6 +10,8 @@ const context: AgentToolContext = {
   accessToken: 'token',
   delegationEnabled: false,
   confirmUserOnlyTools: true,
+  imageGeneration: false,
+  imageConfig: null,
 };
 const tool = {
   description: 'Changes an external record',

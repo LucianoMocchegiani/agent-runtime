@@ -44,6 +44,18 @@ function hitCount(value: unknown): number | null {
   return Array.isArray(items) ? items.length : null;
 }
 
+function imageMimeTypes(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) return [];
+  const blocks = Array.isArray((value as { content?: unknown }).content)
+    ? (value as { content: unknown[] }).content
+    : Array.isArray((value as { value?: unknown }).value) ? (value as { value: unknown[] }).value : [];
+  return blocks
+    .filter((block): block is { type: 'image'; data: string; mimeType?: string } =>
+      typeof block === 'object' && block !== null && (block as { type?: unknown }).type === 'image'
+      && typeof (block as { data?: unknown }).data === 'string')
+    .map((block) => block.mimeType ?? 'image');
+}
+
 /** Representación acotada de resultados de herramientas para persistencia y resúmenes. */
 /**
  * Representa resultados de herramientas de forma acotada para persistencia y resúmenes.
@@ -54,6 +66,9 @@ function hitCount(value: unknown): number | null {
 export function shrinkToolContent(toolName: string, result: unknown, keepDetail: boolean): string {
   const count = hitCount(result);
   if (!keepDetail) return count !== null ? `${toolName} → ${count} hits` : `${toolName} → ok`;
+  // El base64 de las imágenes no aporta como texto y consume tokens en cada turno.
+  const images = imageMimeTypes(result);
+  if (images.length) return `${toolName} → ${images.length} imagen(es) (${images[0]})`;
   const raw = typeof result === 'string' ? result : stringifyJson(result);
   return raw.length <= 1500 ? `${toolName} → ${raw}` : `${toolName} → ${raw.slice(0, 1500)}…`;
 }

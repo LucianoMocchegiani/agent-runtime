@@ -110,7 +110,7 @@ export function ToolMessage({ message, onOpenConversation }) {
 
             <summary>Resultado · {images.length ? `${images.length} ${images.length === 1 ? 'imagen' : 'imágenes'}` : `${outputLines} ${outputLines === 1 ? 'línea' : 'líneas'}`}</summary>
 
-            {images.map((image, index) => <img className={ChatStyles.toolImage} src={image} alt={`Imagen ${index + 1} del resultado`} key={`${message.id}-image-${index}`} />)}
+            {images.map((image, index) => <ToolImage src={image} alt={`Imagen ${index + 1} del resultado`} index={index} key={`${message.id}-image-${index}`} />)}
 
             {output && <pre className={ChatStyles.toolResult}>{truncate(output, 12000)}</pre>}
 
@@ -345,6 +345,43 @@ function DelegationCard({ delegation, onOpenConversation }) {
 }
 
 
+
+function imageFileName(src, index) {
+  const match = /^data:image\/([a-z0-9+.-]+);/i.exec(src);
+  return `imagen-${index + 1}.${match ? match[1].replace(/^jpeg$/, 'jpg') : 'png'}`;
+}
+
+function ToolImage({ src, alt, index }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event) => { if (event.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+
+  const download = (
+    <a className={ChatStyles.toolImageDownload} href={src} download={imageFileName(src, index)}>
+      Descargar
+    </a>
+  );
+
+  return (
+    <>
+      <div className={ChatStyles.toolImageWrap}>
+        <img className={ChatStyles.toolImage} src={src} alt={alt} onClick={() => setOpen(true)} />
+        {download}
+      </div>
+      {open && (
+        <div className={ChatStyles.toolImageOverlay} role="dialog" aria-modal="true" aria-label={alt} onClick={() => setOpen(false)}>
+          <img className={ChatStyles.toolImageFull} src={src} alt={alt} onClick={(event) => event.stopPropagation()} />
+          {download}
+        </div>
+      )}
+    </>
+  );
+}
 
 function collectToolImages(value) {
 

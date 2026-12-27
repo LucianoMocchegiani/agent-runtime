@@ -110,6 +110,8 @@ export type AiProviderModels = {
   chat: string[];
   /** Modelos de embeddings ofrecidos para seleccionar en la configuración de Embeddings. */
   embeddings?: string[];
+  /** Modelos de generación de imágenes ofrecidos para seleccionar en la configuración global. */
+  images?: string[];
   /** Modelos OpenAI Realtime disponibles para conversaciones habladas. */
   realtime?: string[];
 };

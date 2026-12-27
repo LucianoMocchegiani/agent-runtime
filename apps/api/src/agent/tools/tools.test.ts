@@ -10,6 +10,8 @@ const context = {
   accessToken: 'access-token',
   delegationEnabled: false,
   confirmUserOnlyTools: true,
+  imageGeneration: false,
+  imageConfig: null,
 };
 
 test('combines MCP tools with core agent tools without mutating the registry result', () => {

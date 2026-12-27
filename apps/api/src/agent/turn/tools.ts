@@ -5,6 +5,7 @@ import type { McpConfig } from '../../config.js';
 import { McpRegistry } from '../../mcp/registry.js';
 import { getMcpOAuthAccessToken } from '../../mcp-oauth/service.js';
 import { AgentToolNameConflictError, buildAgentTools } from '../tools/index.js';
+import type { AgentToolContext } from '../tools/context.js';
 
 const failMessage = 'El asistente no está disponible.';
 
@@ -17,6 +18,8 @@ export async function prepareAgentTurnTools(params: {
   conversationId: string;
   delegationEnabled: boolean;
   confirmUserOnlyTools: boolean;
+  imageGeneration: boolean;
+  imageConfig: AgentToolContext['imageConfig'];
   signal?: AbortSignal;
 }): Promise<{ registry: McpRegistry; tools: Record<string, Tool> }> {
   const {
@@ -27,6 +30,8 @@ export async function prepareAgentTurnTools(params: {
     conversationId,
     delegationEnabled,
     confirmUserOnlyTools,
+    imageGeneration,
+    imageConfig,
     signal,
   } = params;
 
@@ -56,6 +61,8 @@ export async function prepareAgentTurnTools(params: {
       mcpTokens: effectiveMcpTokens,
       delegationEnabled,
       confirmUserOnlyTools,
+      imageGeneration,
+      imageConfig,
     }, registry.userOnlyToolNames());
     return { registry, tools };
   } catch (error) {
