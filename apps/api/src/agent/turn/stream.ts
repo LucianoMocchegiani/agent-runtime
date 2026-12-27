@@ -4,7 +4,7 @@ import { estimatePromptTokens, releaseAiModelCall, reserveAiModelCall, settleAiM
 import { HTTPException } from 'hono/http-exception';
 import { saveMessage } from '../../messages/persistence.js';
 import type { ResolvedModel } from '../../llm/provider.js';
-import { isAbortError, identifiedFacingLlmError } from '../../llm/errors.js';
+import { isAbortError, identifiedFacingLlmError, describeLlmError } from '../../llm/errors.js';
 import type { McpRegistry } from '../../mcp/registry.js';
 import type { RuntimeSettings } from '../../runtime-config/service.js';
 import { formatLlmRequestTrace } from './llm-trace.js';
@@ -163,23 +163,10 @@ export async function streamPreparedAgentTurn(params: {
           logTurn('aborted');
         } else {
           logTurn('error', { steps: acc.length, partialChars: turnText.length });
-          const details = typeof event === 'object' && event !== null
-            ? event as { name?: unknown; code?: unknown; statusCode?: unknown; cause?: unknown }
-            : {};
-          const cause = typeof details.cause === 'object' && details.cause !== null
-            ? details.cause as { code?: unknown; cause?: unknown }
-            : {};
-          const rootCause = typeof cause.cause === 'object' && cause.cause !== null
-            ? cause.cause as { code?: unknown }
-            : {};
           console.error('[turn-stream-error]', JSON.stringify({
             conversationId,
             turnId,
-            errorName: typeof details.name === 'string' ? details.name : undefined,
-            errorCode: typeof details.code === 'string' ? details.code : undefined,
-            statusCode: typeof details.statusCode === 'number' ? details.statusCode : undefined,
-            causeCode: typeof cause.code === 'string' ? cause.code : undefined,
-            rootCauseCode: typeof rootCause.code === 'string' ? rootCause.code : undefined,
+            ...describeLlmError(event),
           }));
         }
         const partialText = turnText || acc.map((step) => step.text ?? '').filter(Boolean).join('\n');
