@@ -6,6 +6,17 @@
   background: var(--bg);
   border-right: 1px solid var(--border);
 }
+.sidebarBrand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 16px 10px;
+  color: var(--text-strong);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.sidebarBrand :global(svg) { width: 18px; height: 18px; color: var(--accent); }
 .sidebarToolbar {
   display: flex;
   flex-direction: column;
@@ -18,13 +29,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 12px 0 16px;
+  padding: 12px 8px 4px 16px;
 }
+.conversationHeadingRow .sidebarToolbarAction { width: auto; min-height: 28px; padding: 0 6px; color: var(--text-muted); }
 .conversationHeading {
   margin: 0;
-  color: var(--text);
-  font-size: 14px;
+  color: var(--text-dim);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .convList { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .conversationListTabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; padding: 6px 10px 8px; border-bottom: 1px solid var(--border); }
@@ -44,24 +58,28 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 12px 8px 16px;
-  border-bottom: 1px solid var(--border);
+  margin: 2px 8px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   transition: background 0.15s;
 }
 .convItem:hover { background: rgba(255,255,255,0.04); }
 .convDragging { opacity: .5; }
-.reorderButtons { display: flex; flex: 0 0 auto; flex-direction: column; }
+.reorderButtons { display: none; flex: 0 0 auto; flex-direction: column; }
 .reorderButtons button { width: 24px; height: 17px; padding: 0; color: var(--text-muted); background: transparent; border: 0; border-radius: 3px; cursor: pointer; line-height: 1; }
 .reorderButtons button:hover:not(:disabled) { color: var(--accent); background: rgba(255,255,255,.08); }
 .reorderButtons button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .reorderButtons button:disabled { opacity: .3; cursor: not-allowed; }
-.convItem.active { background: rgba(108, 108, 245,0.1); border-left: 3px solid var(--accent); }
+.convItem:hover .reorderButtons, .convItem:focus-within .reorderButtons { display: flex; }
+.convItem:hover .archiveButton, .convItem:focus-within .archiveButton { display: inline-grid; }
+.convItem.active { background: rgba(108, 108, 245,0.14); border-color: rgba(108, 108, 245,0.4); }
 .convSelect {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
   min-width: 0;
-  gap: 6px;
+  gap: 10px;
   padding: 0;
   border: 0;
   color: inherit;
@@ -71,7 +89,11 @@
   cursor: pointer;
 }
 .convSelect:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.convTitle { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.convIcon { display: inline-grid; flex: 0 0 auto; place-items: center; color: var(--text-dim); }
+.convItem.active .convIcon { color: var(--accent); }
+.convIcon :global(svg) { width: 16px; height: 16px; }
+.convText { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
+.convTitle { overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .convDate { color: var(--text-dim); font-size: 11px; white-space: nowrap; }
 .convActivity { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 4px; color: var(--accent); font-size: 10px; white-space: nowrap; }
 .convActivityDot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px rgba(108, 108, 245,.7); animation: activity-pulse 1.4s ease-in-out infinite; }
@@ -79,7 +101,6 @@
 
 .sidebar { flex: 0 0 280px; min-width: 0; }
 .convItem { min-height: 54px; }
-.convItem.active { padding-left: 13px; }
 
 .sidebarAction, .archiveButton {
   display: inline-grid; place-items: center; width: 40px; min-height: 40px; padding: 0;
@@ -107,7 +128,7 @@
   text-align: left;
   white-space: nowrap;
 }
-.archiveButton { min-height: 36px; width: 36px; font-size: 20px; }
+.archiveButton { display: none; min-height: 36px; width: 36px; font-size: 20px; }
 .sidebarAction:hover, .archiveButton:hover:not(:disabled) { color: var(--text); background: rgba(255,255,255,0.07); border-color: var(--border); }
 .sidebarAction.sidebarToolbarAction:hover { color: var(--accent); background: rgba(255,255,255,0.05); border-color: transparent; }
 .sidebarToolbarAction:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -116,6 +137,11 @@
 .paginationSentinel { width: 100%; height: 1px; pointer-events: none; }
 .conversationListRetry { flex: 0 0 auto; min-height: 34px; padding: 5px 10px; color: var(--text); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.2); border-radius: var(--radius-sm); cursor: pointer; font: inherit; font-size: 12px; }
 .conversationListRetry:hover { border-color: var(--accent); }
+@media (hover: none) {
+  .archiveButton { display: inline-grid; }
+  .reorderButtons { display: flex; }
+}
+
 @media (max-width: 700px) {
   .sidebar { position: fixed; z-index: 30; inset: 0 auto 0 0; width: min(84vw, 320px); height: 100%; min-width: 0; box-shadow: 18px 0 48px rgba(0,0,0,0.32); transform: translateX(-105%); transition: transform 0.22s ease; padding-bottom: env(safe-area-inset-bottom); }
   .sidebar.sidebarOpen, .sidebar.sidebarNoChat { transform: translateX(0); }

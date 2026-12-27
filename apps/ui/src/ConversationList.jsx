@@ -121,6 +121,7 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
 
   return (
     <div className={`${styles.sidebar} ${isSidebarOpen ? styles.sidebarOpen : ''} ${!hasActiveChat ? styles.sidebarNoChat : ''}`}>
+      <div className={styles.sidebarBrand}><Icon name="spark" /><span>agent-runtime</span></div>
       <div className={styles.sidebarToolbar}>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenIdentity} aria-label="Identidad de acceso" title="Configurar Bearer de acceso"><Icon name="key" /><span>Acceso</span></button>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenMemory} aria-label="Preferencias" title="Ver y administrar preferencias guardadas"><Icon name="memory" /><span>Preferencias</span></button>
@@ -129,7 +130,7 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
       </div>
       <div className={styles.conversationHeadingRow}>
         <h2 className={styles.conversationHeading}>Conversaciones</h2>
-        <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={handleNew} disabled={busyId === 'new'} aria-label="Nueva conversación" title="Crear una nueva conversación"><Icon name="plus" /><span>Nuevo</span></button>
+        <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={handleNew} disabled={busyId === 'new'} aria-label="Nueva conversación" title="Crear una nueva conversación"><Icon name="plus" /></button>
       </div>
       <div className={styles.conversationListTabs} role="tablist" aria-label="Conversaciones">
         <button type="button" role="tab" aria-selected={!showArchived} className={!showArchived ? styles.active : ''} onClick={() => { setShowArchived(false); setActionError(''); setActionNotice(''); }}>Activas</button>
@@ -182,11 +183,14 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
               }}
             >
               <button type="button" className={styles.convSelect} onClick={() => !showArchived && onSelect(c.id)} disabled={showArchived} title={showArchived ? `${title} · Restaurá para abrirla` : title} aria-current={c.id === activeId ? 'page' : undefined}>
-                <span className={styles.convTitle}>{title}</span>
+                <span className={styles.convIcon} aria-hidden="true"><Icon name="chat" /></span>
+                <span className={styles.convText}>
+                  <span className={styles.convTitle}>{title}</span>
+                  <span className={styles.convDate}>{fmtDate(c.updatedAt)}</span>
+                </span>
                 {delegationLabel
                   ? <span className={styles.convActivity} role="status" aria-label={delegationLabel} title={delegationLabel}><span className={styles.convActivityDot} aria-hidden="true" />{delegationLabel}</span>
                   : activity && <span className={styles.convActivity} role="status" aria-label={`Agente ${activityLabels[activity] ?? 'en ejecución'}`} title={`Agente ${activityLabels[activity] ?? 'en ejecución'}`}><span className={styles.convActivityDot} aria-hidden="true" />{activityLabels[activity] ?? 'En curso'}</span>}
-                <span className={styles.convDate}>{fmtDate(c.updatedAt)}</span>
               </button>
               {!showArchived && <div className={styles.reorderButtons} aria-label="Cambiar posición">
                 <button type="button" onClick={() => moveConversation(index, -1)} disabled={reordering || index === 0} aria-label={`Mover ${title} hacia arriba`} title="Mover arriba">↑</button>
@@ -214,5 +218,11 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
 function fmtDate(iso) {
   if (!iso) return '';
   const d = new Date(iso);
-  return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  if (Number.isNaN(d.getTime())) return '';
+  const minutes = Math.round((Date.now() - d.getTime()) / 60000);
+  const relative = new Intl.RelativeTimeFormat('es-AR', { numeric: 'auto' });
+  if (minutes < 1) return 'recién';
+  if (minutes < 60) return relative.format(-minutes, 'minute');
+  if (minutes < 1440) return relative.format(-Math.round(minutes / 60), 'hour');
+  return relative.format(-Math.round(minutes / 1440), 'day');
 }
