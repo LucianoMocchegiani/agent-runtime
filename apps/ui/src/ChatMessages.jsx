@@ -6,7 +6,7 @@ import Icon from './Icon.jsx';
 
 import MarkdownContent from './MarkdownContent.jsx';
 
-import { collectToolMessages, ToolMessage, ToolStack } from './ToolMessages.jsx';
+import { collectToolMessages, ToolImage, ToolMessage, ToolStack } from './ToolMessages.jsx';
 
 
 
@@ -116,7 +116,7 @@ function MessageBubble({ message, onOpenConversation, onUseImage, onEditMessage 
 
       {(message.imageDataUrls ?? (message.imageDataUrl ? [message.imageDataUrl] : [])).map((imageDataUrl, index) => (
 
-        <img className={ChatStyles.messageImage} src={imageDataUrl} alt={`Imagen adjunta ${index + 1}`} key={`${message.id}-image-${index}`} />
+        <ToolImage src={imageDataUrl} alt={`Imagen adjunta ${index + 1}`} index={index} onUseImage={onUseImage} key={`${message.id}-image-${index}`} />
 
       ))}
 

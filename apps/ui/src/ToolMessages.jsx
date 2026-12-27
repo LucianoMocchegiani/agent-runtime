@@ -351,7 +351,7 @@ function imageFileName(src, index) {
   return `imagen-${index + 1}.${match ? match[1].replace(/^jpeg$/, 'jpg') : 'png'}`;
 }
 
-function ToolImage({ src, alt, index, onUseImage }) {
+export function ToolImage({ src, alt, index, onUseImage }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
