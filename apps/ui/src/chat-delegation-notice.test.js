@@ -137,6 +137,13 @@ test('la respuesta parcial interrumpida se conserva y se identifica en el histor
   assert.match(chatMessagesSource, /Respuesta interrumpida; contenido parcial/);
 });
 
+test('las imágenes de herramientas se pueden reusar como contexto', () => {
+  assert.match(chatSource, /onUseImage=\{addImageDataUrl\}/);
+  assert.match(chatMessagesSource, /onUseImage=\{onUseImage\}/);
+  assert.match(toolMessagesSource, /Usar como contexto/);
+  assert.match(chatAttachmentsSource, /addImageDataUrl/);
+});
+
 test('el renderizado de Markdown queda separado de las burbujas y la lista de mensajes', () => {
   assert.match(chatMessagesSource, /import MarkdownContent from '\.\/MarkdownContent\.jsx'/);
   assert.doesNotMatch(chatMessagesSource, /function renderMarkdownBlocks|function MarkdownInline|function MermaidDiagram/);

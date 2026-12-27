@@ -114,6 +114,19 @@ export default function useChatAttachments({ setError }) {
     if (!selectedImages.length) return;
     imagePreviewsRef.current.push({ content, dataUrls: selectedImages.map(image => image.dataUrl) });
   }, []);
+  const addImageDataUrl = useCallback((dataUrl, name = 'Imagen del resultado') => {
+    if (imagesRef.current.length >= MAX_IMAGES) {
+      setError(`Podés adjuntar hasta ${MAX_IMAGES} imágenes por mensaje.`);
+      return;
+    }
+    // El backend rechaza >5 MB (413): cortamos acá con un mensaje claro.
+    if (dataUrl.length * 0.75 > MAX_IMAGE_SIZE) {
+      setError('La imagen supera el límite de 5 MB y no se puede adjuntar.');
+      return;
+    }
+    replaceImages(current => [...current, { dataUrl, name }]);
+  }, [replaceImages, setError]);
+
   const clearImages = useCallback(() => replaceImages([]), [replaceImages]);
   const removeImage = useCallback(index => replaceImages(current => current.filter((_, imageIndex) => imageIndex !== index)), [replaceImages]);
 
@@ -123,6 +136,7 @@ export default function useChatAttachments({ setError }) {
     isAttachMenuOpen,
     setIsAttachMenuOpen,
     clearImages,
+    addImageDataUrl,
     removeImage,
     handlePaste,
     handleFileSelection,

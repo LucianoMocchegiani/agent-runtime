@@ -36,15 +36,15 @@ export function ThinkingIndicator() {
 
 
 
-export function MessageList({ messages, onOpenConversation, onEditMessage }) {
+export function MessageList({ messages, onOpenConversation, onUseImage, onEditMessage }) {
 
-  return renderMessageList(messages, onOpenConversation, onEditMessage);
+  return renderMessageList(messages, onOpenConversation, onUseImage, onEditMessage);
 
 }
 
 
 
-function renderMessageList(messages, onOpenConversation, onEditMessage) {
+function renderMessageList(messages, onOpenConversation, onUseImage, onEditMessage) {
 
   const rendered = [];
 
@@ -58,7 +58,7 @@ function renderMessageList(messages, onOpenConversation, onEditMessage) {
 
     if (!isStackableTool(message)) {
 
-      rendered.push(<MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onEditMessage={onEditMessage} />);
+      rendered.push(<MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onEditMessage={onEditMessage} />);
 
       index++;
 
@@ -76,9 +76,9 @@ function renderMessageList(messages, onOpenConversation, onEditMessage) {
 
     rendered.push(stack.messages.length > 1
 
-      ? <ToolStack key={`tool-stack-${message.id}`} messages={stack.messages} onOpenConversation={onOpenConversation} />
+      ? <ToolStack key={`tool-stack-${message.id}`} messages={stack.messages} onOpenConversation={onOpenConversation} onUseImage={onUseImage} />
 
-      : <MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onEditMessage={onEditMessage} />);
+      : <MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onEditMessage={onEditMessage} />);
 
   }
 
@@ -98,11 +98,11 @@ function isStackableTool(message) {
 
 
 
-function MessageBubble({ message, onOpenConversation, onEditMessage }) {
+function MessageBubble({ message, onOpenConversation, onUseImage, onEditMessage }) {
 
   if (message.role === 'tool') {
 
-    return <ToolMessage message={message} onOpenConversation={onOpenConversation} />;
+    return <ToolMessage message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} />;
 
   }
 

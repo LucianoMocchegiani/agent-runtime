@@ -52,10 +52,10 @@ test('image_generate returns text to the model instead of an image block', async
     const imageTool = result.image_generate as unknown as {
       toModelOutput: (args: { output: unknown }) => unknown;
     };
-    assert.deepEqual(imageTool.toModelOutput({ output: {} }), {
-      type: 'text',
-      value: 'Imagen generada y mostrada al usuario.',
-    });
+    const output = imageTool.toModelOutput({ output: {} }) as { type: string; value: string };
+    assert.equal(output.type, 'text');
+    assert.match(output.value, /no podés verla/);
+    assert.match(output.value, /Usar como contexto/);
   } finally {
     delete config.ai.providers.openai;
   }
