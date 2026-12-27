@@ -228,7 +228,7 @@ export default function ChatComposer({
 
           onKeyDown={handleInputKeyDown}
 
-          placeholder={editingMessage ? 'Editá el mensaje y reenviá...' : 'Escribí un mensaje...'}
+          placeholder={editingMessage ? 'Editá el mensaje y reenviá...' : 'Escribí un mensaje o adjuntá un archivo...'}
 
           disabled={isLoading || isDelegatedActive || handsFreeMode}
 

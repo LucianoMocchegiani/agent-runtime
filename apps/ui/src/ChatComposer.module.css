@@ -315,3 +315,56 @@
 .imageAttachmentPreview button { display: inline-grid; place-items: center; width: 36px; min-width: 36px; }
 
 .imageAttachmentPreview button svg { width: 18px; height: 18px; }
+
+/* Composer restyle: single rounded box, square icon buttons. */
+.composer { padding: 14px 16px max(14px, env(safe-area-inset-bottom)); border-top: 0; background: transparent; }
+
+.composerRow {
+  gap: 2px;
+  padding: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-lg);
+}
+
+.composerRow:focus-within { border-color: rgba(108, 108, 245, .55); box-shadow: none; }
+
+.composerRow .messageInput { padding: 0 10px; min-height: 40px; max-height: calc(7.5em + 20px); }
+
+.attachButton {
+  width: 40px; min-width: 40px; padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.attachButton:hover:not(:disabled),
+.attachButton[aria-expanded="true"] { background: rgba(255, 255, 255, .06); border-color: transparent; color: var(--text); }
+
+.composerRow > .sendButton {
+  color: var(--text-strong);
+  background: var(--accent);
+  border-color: transparent;
+  border-radius: var(--radius);
+}
+
+.composerRow > .sendButton:hover:not(:disabled) { background: var(--accent-hover); border-color: transparent; }
+
+.composerRow > .stopButton {
+  color: var(--error-text);
+  background: transparent;
+  border-color: rgba(255, 153, 153, .35);
+  border-radius: var(--radius);
+}
+
+.composerRow > .stopButton:hover:not(:disabled) { background: rgba(229, 57, 53, .18); }
+
+.composerRow > .sendButton:disabled { opacity: .35; }
+
+.messageLength { padding-right: 4px; font-size: 10.5px; letter-spacing: .01em; }
+
+@media (max-width: 700px) {
+  .composer { padding: 9px 9px max(9px, env(safe-area-inset-bottom)); }
+  .composerRow { padding: 5px; }
+  .composerRow .messageInput { padding: 4px 8px; }
+}
