@@ -22,6 +22,7 @@ function editableProfile(profile) {
 function tabValue(config, tab) {
   if (tab === 'Providers') return { providers: config.ai.providers };
   if (tab === 'Embeddings') return config.embeddingConfig ?? { model: '' };
+  if (tab === 'Images') return config.imageConfig ?? { model: '' };
   if (tab === 'Auth') return { authIntrospectUrl: config.authIntrospectUrl, authRefreshUrl: config.authRefreshUrl, authMapping: config.authMapping };
   if (tab === 'AnonQuota') return config.anonQuota;
   return config.mcpConfig;
