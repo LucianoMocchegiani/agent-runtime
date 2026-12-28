@@ -254,7 +254,9 @@ export async function prepareTurnContext(params: {
           : '',
         file.mediaType === FILE_MEDIA_TYPES.docx
           ? '\nPara copiar el docx usá docx_copy (copia exacta, mismo formato; podés agregar párrafos al final con `append`). No rearmes el documento con file_create si solo pide una copia o un agregado al final. Si el `__texto__` del markdown de arriba es una negrita real del original, en file_create va como run `bold: true`, no como `**`. Copiá el texto tal cual, sin reescribirlo ni corregirlo.'
-          : '',
+          : file.mediaType === FILE_MEDIA_TYPES.xlsx
+            ? '\nPara copiar el xlsx usá xlsx_copy (copia exacta, mismas hojas y formato; podés agregar filas al final de la primera hoja con `append`). No rearmes la planilla con file_create si solo pide una copia o un agregado al final.'
+            : '',
       ].join('');
       parts.push(`Archivo adjunto «${file.name}» (${file.mediaType}):\n${text || '(sin texto extraíble)'}${styleNote}`);
     }

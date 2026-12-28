@@ -371,6 +371,37 @@ export function copyDocx(data: Uint8Array, append: string[] = []): Buffer {
   return Buffer.from(zipSync(out));
 }
 
+/** Copia un XLSX tal cual (mismo zip, mismos estilos y fórmulas) y agrega filas al final de la primera hoja. */
+export function copyXlsx(data: Uint8Array, append: string[] = []): Buffer {
+  const rows = append.filter(line => line !== '');
+  if (rows.length === 0) return Buffer.from(data);
+  const zip = unzipSync(data);
+  const read = (path: string) => (zip[path] ? Buffer.from(zip[path]).toString('utf8') : '');
+  const id = /<sheet [^>]*r:id="([^"]+)"/.exec(read('xl/workbook.xml'))?.[1];
+  const rels = read('xl/_rels/workbook.xml.rels');
+  const target = id
+    ? new RegExp(`Id="${id}"[^>]*Target="([^"]+)"`).exec(rels)?.[1]
+      ?? new RegExp(`Target="([^"]+)"[^>]*Id="${id}"`).exec(rels)?.[1]
+    : undefined;
+  const sheetPath = target ? (target.startsWith('/') ? target.slice(1) : `xl/${target}`) : 'xl/worksheets/sheet1.xml';
+  const sheet = read(sheetPath);
+  if (!sheet) throw new Error('El archivo adjunto no es un XLSX válido: no se encontró la primera hoja.');
+  const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const col = (i: number) => (i < 26 ? String.fromCharCode(65 + i) : `${String.fromCharCode(65 + Math.floor(i / 26) - 1)}${String.fromCharCode(65 + (i % 26))}`);
+  const lastRow = Number([...sheet.matchAll(/<row r="(\d+)"/g)].pop()?.[1] ?? 0);
+  const extra = rows.map((line, i) => {
+    const r = lastRow + 1 + i;
+    const cells = line.split(/\t|,/).map(cell => cell.trim())
+      .map((text, c) => `<c r="${col(c)}${r}" t="inlineStr"><is><t xml:space="preserve">${esc(text)}</t></is></c>`)
+      .join('');
+    return `<row r="${r}">${cells}</row>`;
+  }).join('');
+  // El rango <dimension> queda desactualizado: se lo quita y Excel lo recalcula al abrir.
+  const withExtra = sheet.replace(/<dimension[^>]*\/>/, '').replace('</sheetData>', `${extra}</sheetData>`);
+  const out = { ...zip, [sheetPath]: new TextEncoder().encode(withExtra) };
+  return Buffer.from(zipSync(out));
+}
+
 /** Lee el estilo de un DOCX para poder reconstruirlo con el mismo aspecto. */
 export function extractDocxStyle(data: Uint8Array): FileStyle {
   const zip = unzipSync(data, { filter: (file) => file.name === 'word/document.xml' || file.name === 'word/styles.xml' });
