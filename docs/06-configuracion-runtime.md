@@ -26,6 +26,12 @@ La generación de imágenes usa una selección global análoga a embeddings: `ru
 
 La activación es **por perfil**: `config.chat.imageGeneration` (boolean, por defecto `false`). Solo los perfiles con ese flag en `true` reciben la tool `image_generate`; con `imageConfig: null` o el flag apagado, la tool no se expone. Los turnos de delegación no la habilitan aunque el perfil la tenga.
 
+## Archivos
+
+La tool `file_create` está siempre disponible y genera XLSX, DOCX o PDF a partir de texto plano (`lines`). Devuelve un bloque `file` en el `tool-result`: el modelo no lo recibe (los proveedores rechazan archivos en un tool-result) y la UI lo muestra con un enlace de descarga. El base64 queda en `messages.tool_result` como el de las imágenes; al borrar la conversación o editar el mensaje, el archivo deja de aparecer.
+
+El composer acepta adjuntar XLSX, DOCX o PDF (hasta 5 de 10 MiB). Igual que las imágenes, **no se persisten**: el texto del mensaje guardado queda con `[Archivo adjunto; no almacenado]` y el contenido se extrae (texto plano) solo en ese turno; en turnos posteriores el modelo ya no lo ve.
+
 ## Proveedores y modelos
 
 Los proveedores se configuran desde Administración → Provider. `models.chat` contiene los modelos que pueden seleccionarse en perfiles; `models.embeddings` declara los modelos disponibles para la búsqueda semántica; `models.images` declara los modelos disponibles para generación de imágenes; los modelos de conversación hablada son un catálogo separado (`models.realtime`) y solo se admite actualmente para OpenAI. No hay un modelo de chat global en la configuración runtime: cada perfil selecciona el suyo. La pestaña Embedding selecciona un modelo con el ID completo `proveedor/modelo`; Runtime usa las credenciales y URL base de ese proveedor. Las ventanas de contexto no se mantienen por modelo: cada perfil aplica `contextTokenBudget` como límite de contexto.

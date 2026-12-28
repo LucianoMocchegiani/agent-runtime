@@ -20,11 +20,19 @@ export default function ChatComposer({
 
   images,
 
+  files,
+
   removeImage,
+
+  removeFile,
 
   imageFileInputRef,
 
+  fileFileInputRef,
+
   handleFileSelection,
+
+  handleFilePickerSelection,
 
   voiceAvailable,
 
@@ -108,6 +116,54 @@ export default function ChatComposer({
 
       )}
 
+      {files.length > 0 && (
+
+        <div className={ChatStyles.imageAttachmentsPreview}>
+
+          {files.map((file, index) => (
+
+            <div className={ChatStyles.imageAttachmentPreview} key={`${file.name}-${index}`}>
+
+              <div className={ChatStyles.imageAttachmentDetails}>
+
+                <span className={ChatStyles.attachmentType}>Archivo {index + 1}</span>
+
+                <span className={ChatStyles.attachmentName} title={file.name}>{file.name}</span>
+
+                <small>No se guardará en el historial</small>
+
+              </div>
+
+              <button type="button" onClick={() => removeFile(index)} disabled={isLoading} aria-label={`Quitar ${file.name}`} title="Quitar archivo"><Icon name="close" /></button>
+
+            </div>
+
+          ))}
+
+        </div>
+
+      )}
+
+      <input
+
+        ref={fileFileInputRef}
+
+        className={ChatStyles.attachmentFileInput}
+
+        type="file"
+
+        accept=".xlsx,.docx,.pdf"
+
+        multiple
+
+        onChange={handleFilePickerSelection}
+
+        tabIndex={-1}
+
+        aria-hidden="true"
+
+      />
+
       <input
 
         ref={imageFileInputRef}
@@ -165,6 +221,14 @@ export default function ChatComposer({
                 <Icon name="image" className={ChatStyles.attachmentMenuIcon} />
 
                 <span>Imagen</span>
+
+              </button>
+
+              <button type="button" role="menuitem" title="Adjuntar un archivo XLSX, DOCX o PDF" onClick={() => fileFileInputRef.current?.click()}>
+
+                <Icon name="attach" className={ChatStyles.attachmentMenuIcon} />
+
+                <span>Archivo (XLSX, DOCX, PDF)</span>
 
               </button>
 
@@ -240,7 +304,7 @@ export default function ChatComposer({
 
         />
 
-        <button className={ChatStyles.sendButton} type="submit" disabled={isLoading || isDelegatedActive || handsFreeMode || (!input.trim() && images.length === 0)} title={editingMessage ? 'Guardar la edición y generar una respuesta nueva' : 'Enviar mensaje'} aria-label={editingMessage ? 'Guardar y reenviar mensaje editado' : 'Enviar mensaje'}><Icon name="send" /></button>
+        <button className={ChatStyles.sendButton} type="submit" disabled={isLoading || isDelegatedActive || handsFreeMode || (!input.trim() && images.length === 0 && files.length === 0)} title={editingMessage ? 'Guardar la edición y generar una respuesta nueva' : 'Enviar mensaje'} aria-label={editingMessage ? 'Guardar y reenviar mensaje editado' : 'Enviar mensaje'}><Icon name="send" /></button>
 
         <button className={ChatStyles.stopButton} type="button" disabled={!isLoading} onClick={handleAbort} title="Detener la respuesta" aria-label="Detener la respuesta"><Icon name="stop" /></button>
 

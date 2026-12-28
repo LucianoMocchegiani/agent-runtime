@@ -58,7 +58,7 @@ Las rutas administrativas están bajo `/admin` y tienen autorización propia. La
 | Método | Ruta | Body | Respuesta |
 |---|---|---|---|
 | `GET` | `/v1/conversations/:id/messages` | `?limit=1..100&beforeCreatedAt=...&beforeId=...` | Página cronológica `{ items, hasMore, nextCursor }`. Enviar juntos ambos campos del cursor. |
-| `POST` | `/v1/conversations/:id/messages` | `{ text?: string, image?: string, images?: string[] }` | UI Message Stream. Acepta hasta 10 imágenes de 5 MiB cada una (JPEG, PNG, WebP o GIF); las imágenes no se persisten. |
+| `POST` | `/v1/conversations/:id/messages` | `{ text?: string, image?: string, images?: string[], files?: Array<{ dataUrl: string, mediaType: string, name: string }> }` | UI Message Stream. Acepta hasta 10 imágenes de 5 MiB cada una (JPEG, PNG, WebP o GIF) y hasta 5 archivos de 10 MiB (XLSX, DOCX, PDF) por mensaje; los adjuntos no se persisten y se marcan con una nota en el texto guardado. |
 
 El texto puede tener hasta 100.000 caracteres. Enviar `model` en el body no está soportado: el modelo se obtiene del perfil asignado al hilo.
 

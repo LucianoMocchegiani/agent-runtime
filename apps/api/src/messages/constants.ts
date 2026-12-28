@@ -31,3 +31,9 @@ export const MESSAGE_EDIT_MAX_LATER_MESSAGES = 10_000;
 export const UNSAVED_IMAGE_NOTE = '[Imagen adjunta; no almacenada]';
 /** Sufijo del marcador usado para indicar cuántas imágenes adjuntas no se almacenaron. */
 export const UNSAVED_IMAGES_NOTE_SUFFIX = 'imágenes adjuntas; no almacenadas]';
+/** Tamaño máximo en bytes de cada archivo adjunto (xlsx/docx/pdf). */
+export const MESSAGE_FILE_MAX_BYTES = 10 * 1024 * 1024;
+/** Cantidad máxima de archivos adjuntos en un solo mensaje. */
+export const MESSAGE_MAX_FILES = 5;
+/** Marcador agregado cuando un mensaje incluye archivos que no se almacenaron. */
+export const UNSAVED_FILE_NOTE = '[Archivo adjunto; no almacenado]';

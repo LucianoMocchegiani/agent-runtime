@@ -166,6 +166,17 @@ test('la biblioteca permite descargar y reusar una imagen como contexto', () => 
   assert.match(chatSource, /addImageDataUrl\(pendingImage\.dataUrl, pendingImage\.name\)/);
 });
 
+test('el composer adjunta archivos y muestra los generados para descargar', () => {
+  assert.match(toolMessagesSource, /function collectToolFiles/);
+  assert.match(toolMessagesSource, /export function ToolFile/);
+  assert.match(toolMessagesSource, /collectToolFiles\(message\.toolResult\)/);
+  assert.match(chatComposerViewSource, /accept="\.xlsx,\.docx,\.pdf"/);
+  assert.match(chatAttachmentsSource, /MAX_FILES = 5/);
+  assert.match(chatTurnSource, /\[Archivo adjunto; no almacenado\]/);
+  assert.match(chatTurnSource, /files: selectedFiles\.map/);
+  assert.match(chatMessagesSource, /includes\('\[Archivo adjunto; no almacenado\]'\)/);
+});
+
 test('el renderizado de Markdown queda separado de las burbujas y la lista de mensajes', () => {
   assert.match(chatMessagesSource, /import MarkdownContent from '\.\/MarkdownContent\.jsx'/);
   assert.doesNotMatch(chatMessagesSource, /function renderMarkdownBlocks|function MarkdownInline|function MermaidDiagram/);

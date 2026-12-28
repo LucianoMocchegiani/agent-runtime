@@ -12,9 +12,13 @@ import {
   selectModelContext,
   shrinkToolContent,
 } from '../window/index.js';
+import { extractFileText } from '../../files/office.js';
 
 /** Imagen temporal recibida para el turno; sus bytes no se persisten en Memory. */
 export type IncomingImage = { data: Uint8Array; mediaType: string };
+
+/** Archivo temporal adjunto al turno; se extrae su texto, no se persiste. */
+export type IncomingFile = { data: Uint8Array; mediaType: string; name: string };
 
 type ContextRuntimeSettings = Pick<RuntimeSettings,
   | 'summariesEnabled'
@@ -151,6 +155,7 @@ export async function prepareTurnContext(params: {
   systemPrompt: string;
   tools: Record<string, Tool>;
   images: IncomingImage[];
+  files?: IncomingFile[];
 }): Promise<{
   outputTokenLimits: ReturnType<typeof resolveOutputTokenLimits> & { maxOutputTokens: number };
   systemPrompt: string;
@@ -234,11 +239,22 @@ export async function prepareTurnContext(params: {
     systemPrompt: promptWithSummary,
   });
   const messages = selection.messages;
-  if (images.length > 0) {
+  const files = params.files ?? [];
+  let filesText = '';
+  if (files.length > 0) {
+    const parts = [];
+    for (const file of files) {
+      const text = await extractFileText(file.data, file.mediaType);
+      parts.push(`Archivo adjunto «${file.name}» (${file.mediaType}):\n${text || '(sin texto extraíble)'}`);
+    }
+    filesText = parts.join('\n\n');
+  }
+  if (images.length > 0 || filesText) {
     const lastUserIndex = messages.map((message) => message.role).lastIndexOf('user');
     const currentUserMessage = messages[lastUserIndex];
     if (currentUserMessage?.role === 'user') {
-      const text = typeof currentUserMessage.content === 'string' ? currentUserMessage.content : '';
+      const baseText = typeof currentUserMessage.content === 'string' ? currentUserMessage.content : '';
+      const text = filesText ? `${baseText}\n\n${filesText}` : baseText;
       const multimodalMessage: ModelMessage = {
         role: 'user',
         content: [
