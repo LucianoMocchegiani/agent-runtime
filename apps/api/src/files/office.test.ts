@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import ExcelJS from 'exceljs';
 import { unzipSync } from 'fflate';
-import { copyDocx, extractDocxStyle, extractDocxStyleList, extractFileText, formatDocxStyleList, renderFile, sanitizeFileStyle, FILE_MEDIA_TYPES } from './office.js';
+import { copyDocx, copyXlsx, extractDocxStyle, extractDocxStyleList, extractFileText, formatDocxStyleList, renderFile, sanitizeFileStyle, FILE_MEDIA_TYPES } from './office.js';
 
 test('renderFile genera xlsx y extractFileText recupera el texto', async () => {
   const { data, mediaType, filename } = await renderFile({
@@ -249,6 +249,25 @@ test('extractDocxStyle toma color y tamaño del estilo de título que el documen
   // sin estilos usados con color, cae al Heading1 de docx
   const plain = await renderFile({ format: 'docx', filename: 'x', lines: ['a'] });
   assert.equal(extractDocxStyle(new Uint8Array(plain.data)).headingColor, '2E74B5');
+});
+
+test('copyXlsx conserva hojas, formato y agrega filas al final de la primera', async () => {
+  const original = await renderFile({
+    format: 'xlsx', filename: 'caja', title: 'Enero', lines: ['Producto\tPrecio', 'Cafe\t1000'],
+    style: { headerFill: 'FF0000' },
+  });
+  const copy = copyXlsx(new Uint8Array(original.data), ['Té\t2000']);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(copy as unknown as ArrayBuffer);
+  const sheet = wb.getWorksheet('Enero')!;
+  assert.equal(sheet.getRow(1).getCell(1).value, 'Producto');
+  assert.equal(sheet.rowCount, 3, 'las 2 originales + la agregada');
+  assert.equal(sheet.getRow(3).getCell(1).value, 'Té');
+  assert.equal(sheet.getRow(3).getCell(2).value, '2000');
+  const header = sheet.getRow(1).getCell(1).fill as { fgColor?: { argb?: string } } | undefined;
+  assert.equal(header?.fgColor?.argb, 'FFFF0000', 'el fondo de la cabecera sigue');
+  // sin agregado la copia es el mismo archivo
+  assert.deepEqual(copyXlsx(new Uint8Array(original.data)), Buffer.from(original.data));
 });
 
 test('normaliza el nombre y agrega la extensión si falta', async () => {

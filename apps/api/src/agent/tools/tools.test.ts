@@ -36,6 +36,7 @@ test('combines MCP tools with core agent tools without mutating the registry res
       'update_conversation_objective',
       'file_create',
       'docx_copy',
+      'xlsx_copy',
       'docx_styles_list',
     ].sort(),
   );

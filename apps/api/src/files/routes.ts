@@ -7,7 +7,7 @@ import { decodeOptionalCursor, encodeCursor } from '../pagination/cursor.js';
 const CURSOR_SCOPE = 'files';
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 24;
-const FILE_TOOLS = ['file_create', 'docx_copy'];
+const FILE_TOOLS = ['file_create', 'docx_copy', 'xlsx_copy'];
 
 type FileBlock = { type: 'file'; data: string; mediaType?: string; mimeType?: string; filename?: string };
 
