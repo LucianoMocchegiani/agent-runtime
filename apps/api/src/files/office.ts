@@ -50,7 +50,7 @@ export async function renderFile(content: FileContent): Promise<{ data: Buffer; 
     if (content.title) {
       children.push(new Paragraph({ text: content.title, heading: HeadingLevel.HEADING_1 }));
     }
-    for (const line of content.lines) children.push(new Paragraph({ children: [new TextRun(line)] }));
+    for (const line of content.lines) children.push(docxParagraph(line));
     data = await Packer.toBuffer(new Document({ sections: [{ children }] }));
   } else {
     data = await renderPdf(content);
@@ -59,6 +59,26 @@ export async function renderFile(content: FileContent): Promise<{ data: Buffer; 
     throw new Error(`El archivo supera el límite de ${GENERATED_FILE_MAX_BYTES / (1024 * 1024)} MB.`);
   }
   return { data, mediaType: FILE_MEDIA_TYPES[content.format], filename };
+}
+
+/**
+ * Markup mínimo en `lines` para DOCX: `# `/`## `/`### ` = títulos, `- ` = viñeta,
+ * `**texto**` = negrita. Sin markup, la línea sale como párrafo plano.
+ */
+function docxParagraph(line: string): Paragraph {
+  const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+  if (heading) {
+    const levels = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3];
+    return new Paragraph({ text: heading[2], heading: levels[heading[1].length - 1] });
+  }
+  const bullet = /^[-*]\s+(.*)$/.exec(line);
+  const body = bullet ? bullet[1] : line;
+  const runs: TextRun[] = [];
+  // Split por **negrita**: los tramos impares quedan en negrita. mammoth lee la negrita como __.
+  body.replace(/__(.+?)__/g, '**$1**').split(/\*\*(.+?)\*\*/).forEach((part, i) => {
+    if (part) runs.push(new TextRun({ text: part, bold: i % 2 === 1 }));
+  });
+  return new Paragraph({ children: runs, ...(bullet ? { bullet: { level: 0 } } : {}) });
 }
 
 function renderPdf(content: FileContent): Promise<Buffer> {
@@ -91,7 +111,10 @@ export async function extractFileText(data: Uint8Array, mediaType: string): Prom
     });
     text = rows.join('\n');
   } else if (mediaType === FILE_MEDIA_TYPES.docx) {
-    text = (await mammoth.extractRawText({ buffer })).value ?? '';
+    // Markdown (no extractRawText): conserva títulos, negritas y viñetas.
+    // El .d.ts de mammoth 1.13 no declara convertToMarkdown; existe en runtime.
+    const md = mammoth as unknown as { convertToMarkdown: (input: { buffer: Buffer }) => Promise<{ value: string }> };
+    text = (await md.convertToMarkdown({ buffer })).value ?? '';
   } else if (mediaType === FILE_MEDIA_TYPES.pdf) {
     const parser = new PDFParse({ data: buffer });
     try {

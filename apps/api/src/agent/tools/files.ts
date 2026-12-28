@@ -9,7 +9,7 @@ export function buildFileTools(): Record<string, Tool> {
   return {
     file_create: tool({
       description:
-        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas).',
+        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas). En DOCX podés dar formato: `# `, `## `, `### ` para títulos, `- ` para viñetas y `**texto**` para negrita.',
       inputSchema: jsonSchema<{ format: FileFormat; filename: string; title?: string; lines: string[] }>({
         type: 'object',
         properties: {

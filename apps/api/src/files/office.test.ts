@@ -30,6 +30,18 @@ test('renderFile genera docx y extractFileText recupera el texto', async () => {
   assert.match(text, /Segunda línea/);
 });
 
+test('docx conserva el formato de ida y vuelta (títulos, negritas, viñetas)', async () => {
+  const { data, mediaType } = await renderFile({
+    format: 'docx',
+    filename: 'cv',
+    lines: ['# Experiencia', '**Luciano** Mocchegiani', '- Inglés avanzado'],
+  });
+  const text = await extractFileText(new Uint8Array(data), mediaType);
+  assert.match(text, /^# Experiencia/m);
+  assert.match(text, /__Luciano__ Mocchegiani/);
+  assert.match(text, /^- Inglés avanzado/m);
+});
+
 test('renderFile genera pdf y extractFileText recupera el texto', async () => {
   const { data, mediaType, filename } = await renderFile({
     format: 'pdf',
