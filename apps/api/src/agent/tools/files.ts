@@ -4,6 +4,7 @@ import {
   FILE_MEDIA_TYPES,
   copyDocx,
   copyXlsx,
+  type DocxReplace,
   extractDocxStyleList,
   formatDocxStyleList,
   normalizeFilename,
@@ -40,8 +41,8 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
   return {
     docx_copy: tool({
       description:
-        'Copia un DOCX adjunto TAL CUAL (mismo texto, estilos, negritas, viñetas, tamaños y márgenes) y le agrega párrafos al final. Usala cuando el usuario pida "hacé una copia de este documento" o "una copia con un cambio al final": es exacta. Si hay más de un DOCX adjunto, pasá `file`. Si el cambio es en el medio (no al final), usá file_create con paragraphs.',
-      inputSchema: jsonSchema<{ file?: string; filename?: string; append?: string[] }>({
+        'Copia un DOCX adjunto TAL CUAL (mismo texto, estilos, negritas, viñetas, tabs, tamaños y márgenes), reemplaza texto con `replace` y/o agrega párrafos con `append`. Usala cuando el usuario pida "hacé una copia de este documento", "una copia con un cambio al final" o "adaptá este CV a otro perfil": el formato del original se conserva. Si hay más de un DOCX adjunto, pasá `file`. No rearmes el documento con file_create.',
+      inputSchema: jsonSchema<{ file?: string; filename?: string; append?: string[]; replace?: DocxReplace[] }>({
         type: 'object',
         properties: {
           file: { type: 'string', description: 'Nombre del DOCX adjunto a copiar. Obligatorio si hay más de uno.' },
@@ -51,26 +52,47 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
             items: { type: 'string' },
             description: 'Párrafos de texto plano a agregar AL FINAL del documento (p. ej. "Texto que veo en tu adjunto"). Se insertan tal cual, sin formato.',
           },
+          replace: {
+            type: 'array',
+            description: 'Reemplazos de texto: cada `from` es el texto EXACTO tal como aparece en el documento (dentro de un mismo párrafo) y `to` el nuevo texto. Conserva la negrita/tamaño del texto reemplazado. Sirve para adaptar el contenido (p. ej. cambiar el perfil del CV) sin perder formato.',
+            items: {
+              type: 'object',
+              properties: {
+                from: { type: 'string', description: 'Texto a buscar, tal cual figura en el documento.' },
+                to: { type: 'string', description: 'Texto que lo reemplaza.' },
+              },
+              required: ['from', 'to'],
+              additionalProperties: false,
+            },
+          },
         },
         additionalProperties: false,
       }),
-      execute: async ({ file, filename, append }) => {
+      execute: async ({ file, filename, append, replace }) => {
         const target = file ? docxFiles.find(f => f.name === file) : docxFiles[0];
         if (!target) {
           const names = docxNames.join(', ') || '(ninguno)';
           return { content: [{ type: 'text' as const, text: `No hay un DOCX adjunto con ese nombre. Disponibles: ${names}.` }] };
         }
-        const data = copyDocx(target.data, append ?? []);
+        const { data, replaced } = copyDocx(target.data, append ?? [], replace ?? []);
         const name = normalizeFilename(filename || `${target.name.replace(/\.docx$/i, '')}_copia`, 'docx');
+        const missing = (replace ?? []).filter(r => r.from).map(r => r.from);
         return {
-          content: [{ type: 'file' as const, data: data.toString('base64'), mediaType: FILE_MEDIA_TYPES.docx, filename: name }],
+          content: [
+            { type: 'file' as const, data: data.toString('base64'), mediaType: FILE_MEDIA_TYPES.docx, filename: name },
+            ...(replaced < (replace ?? []).filter(r => r.from).length && replace?.length
+              ? [{ type: 'text' as const, text: `Atención: se hicieron ${replaced} reemplazos y pediste ${replace.filter(r => r.from).length}. Revisá que cada \`from\` esté escrito igual que en el documento (mismo párrafo): ${missing.join(' | ')}` }]
+              : []),
+          ],
         };
       },
       toModelOutput: ({ output }) => {
-        const file = (output as { content?: Array<{ filename?: string; mediaType?: string }> }).content?.[0];
+        const block = (output as { content?: Array<{ type?: string; filename?: string; text?: string }> })?.content ?? [];
+        const file = block.find(b => b.type === 'file');
+        const warn = block.find(b => b.type === 'text')?.text;
         return {
           type: 'text' as const,
-          value: `Copia generada y disponible para descargar: ${file?.filename ?? 'archivo'} (el original quedó intacto). Ya está listo: no vuelvas a llamar docx_copy ni file_create para el mismo archivo.`,
+          value: `Copia generada y disponible para descargar: ${file?.filename ?? 'archivo'} (el original quedó intacto). Ya está listo: no vuelvas a llamar docx_copy ni file_create para el mismo archivo.${warn ? ` ${warn}` : ''}`,
         };
       },
     }),
@@ -142,7 +164,7 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
 
     file_create: tool({
       description:
-        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Si pide copiar o duplicar un DOCX adjunto (con o sin un agregado al final), usá docx_copy en vez de file_create; si es un XLSX, usá xlsx_copy. ' +
+        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Si pide copiar, duplicar o modificar un DOCX adjunto (agregar al final o reemplazar texto), usá docx_copy en vez de file_create; si es un XLSX, usá xlsx_copy. ' +
         'Llamala UNA vez por archivo: devuelve el archivo completo; si ya te devolvió un archivo en este turno no la repitas, avisá al usuario que está listo. Si el usuario pide devolver un archivo adjunto con un cambio, copiá su texto tal cual (no lo reescribas ni corrijas) y aplicá sólo el cambio pedido. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas). En DOCX usá `paragraphs` (no `lines`) cuando necesites formato: `runs` con negrita/itálica/color/fuente/tamaño, `alignment` por párrafo y `style` por id (p. ej. "Heading1" o un id de la lista de estilos del adjunto; no inventes ids que no estén en esa lista). Con `styles` definís o pisás estilos de párrafo por id (fuente, color, negrita, espaciado, borde inferior).',
       inputSchema: jsonSchema<{
         format: FileFormat;
