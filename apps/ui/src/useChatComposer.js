@@ -13,8 +13,11 @@ export default function useChatComposer({ conversationId, canStartEditingMessage
     if (!textarea) return;
     textarea.style.height = 'auto';
     const maxHeight = Number.parseFloat(getComputedStyle(textarea).maxHeight);
-    textarea.style.height = `${Math.min(textarea.scrollHeight, Number.isFinite(maxHeight) ? maxHeight : textarea.scrollHeight)}px`;
-    textarea.style.overflowY = textarea.scrollHeight > textarea.clientHeight ? 'auto' : 'hidden';
+    // box-sizing: border-box → height incluye el borde y scrollHeight no; sin sumarlo siempre "sobra" y sale la barra.
+    const border = textarea.offsetHeight - textarea.clientHeight;
+    const height = Math.min(textarea.scrollHeight + border, Number.isFinite(maxHeight) ? maxHeight : Infinity);
+    textarea.style.height = `${height}px`;
+    textarea.style.overflowY = textarea.scrollHeight + border > height ? 'auto' : 'hidden';
   }, [input]);
 
   useEffect(() => {
