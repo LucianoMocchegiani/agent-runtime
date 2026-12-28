@@ -17,6 +17,7 @@ const chatComposerSource = await readFile(new URL('./useChatComposer.js', import
 const chatComposerViewSource = await readFile(new URL('./ChatComposer.jsx', import.meta.url), 'utf8');
 const chatHeaderSource = await readFile(new URL('./ChatHeader.jsx', import.meta.url), 'utf8');
 const imageLibrarySource = await readFile(new URL('./ImageLibrary.jsx', import.meta.url), 'utf8');
+const fileLibrarySource = await readFile(new URL('./FileLibrary.jsx', import.meta.url), 'utf8');
 const paginationSource = await readFile(new URL('./useCursorPagination.js', import.meta.url), 'utf8');
 
 test('el chat no muestra un aviso redundante por el estado persistente de delegación', () => {
@@ -176,6 +177,18 @@ test('el composer adjunta archivos y muestra los generados para descargar', () =
   assert.match(chatTurnSource, /const selectedFiles = editTarget \? \[\] : files;/);
   assert.match(chatTurnSource, /files: selectedFiles\.map/);
   assert.match(chatMessagesSource, /includes\('\[Archivo adjunto; no almacenado\]'\)/);
+});
+
+test('los archivos generados se muestran con mediaType y se pueden descargar y reusar', () => {
+  // file_create persiste mediaType (bloque file del SDK), no mimeType.
+  assert.match(toolMessagesSource, /block\.mimeType \?\? block\.mediaType/);
+  assert.match(toolMessagesSource, /onUseFile\(file\.dataUrl, file\.name, file\.mediaType\)/);
+  assert.match(fileLibrarySource, /client\.files\.listPage/);
+  assert.match(fileLibrarySource, /onUseFile\(item\.dataUrl, item\.filename, item\.mediaType\)/);
+  assert.match(appSource, /onUseFile=\{useFileFromLibrary\}/);
+  assert.match(appSource, /pendingFile=\{id === activeConv \? pendingFile : null\}/);
+  assert.match(chatSource, /addFileDataUrl\(pendingFile\.dataUrl, pendingFile\.name, pendingFile\.mediaType\)/);
+  assert.match(conversationListSource, /onOpenFiles/);
 });
 
 test('el renderizado de Markdown queda separado de las burbujas y la lista de mensajes', () => {

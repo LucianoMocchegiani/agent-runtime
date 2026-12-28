@@ -9,6 +9,7 @@ import MemoryManager from './MemoryManager.jsx';
 import IdentitySettings from './IdentitySettings.jsx';
 import McpConnections from './McpConnections.jsx';
 import ImageLibrary from './ImageLibrary.jsx';
+import FileLibrary from './FileLibrary.jsx';
 import useDelegationTracking from './useDelegationTracking.js';
 
 export default function App() {
@@ -19,6 +20,7 @@ export default function App() {
   const [panel, setPanel] = useState(() => (new URLSearchParams(window.location.search).get('mcp-oauth') ? 'mcp' : null));
   const [identityRevision, setIdentityRevision] = useState(0);
   const [pendingImage, setPendingImage] = useState(null);
+  const [pendingFile, setPendingFile] = useState(null);
   const [conversationRefreshKey, setConversationRefreshKey] = useState(0);
   const refreshConversations = useCallback(() => setConversationRefreshKey(key => key + 1), []);
   const { delegationByConversation, refreshDelegations } = useDelegationTracking();
@@ -44,6 +46,16 @@ export default function App() {
 
   async function useImageFromLibrary(dataUrl, name) {
     setPendingImage({ dataUrl, name });
+    if (activeConv) {
+      setPanel(null);
+      return;
+    }
+    const conv = await client.conversations.create();
+    selectConversation(conv.id);
+  }
+
+  async function useFileFromLibrary(dataUrl, name, mediaType) {
+    setPendingFile({ dataUrl, name, mediaType });
     if (activeConv) {
       setPanel(null);
       return;
@@ -92,6 +104,7 @@ export default function App() {
         onOpenIdentity={() => openPanel('identity')}
         onOpenMcpConnections={() => openPanel('mcp')}
         onOpenImages={() => openPanel('images')}
+        onOpenFiles={() => openPanel('files')}
         refreshKey={conversationRefreshKey}
       />
       {isSidebarOpen && (
@@ -115,6 +128,8 @@ export default function App() {
               onOpenConversation={selectConversation}
               pendingImage={id === activeConv ? pendingImage : null}
               onPendingImageConsumed={() => setPendingImage(null)}
+              pendingFile={id === activeConv ? pendingFile : null}
+              onPendingFileConsumed={() => setPendingFile(null)}
             />
           </div>
         ))}
@@ -129,6 +144,8 @@ export default function App() {
         <McpConnections onBack={() => setPanel(null)} />
       ) : panel === 'images' ? (
         <ImageLibrary onBack={() => setPanel(null)} onOpenConversation={selectConversation} onUseImage={useImageFromLibrary} />
+      ) : panel === 'files' ? (
+        <FileLibrary onBack={() => setPanel(null)} onOpenConversation={selectConversation} onUseFile={useFileFromLibrary} />
       ) : !activeConv ? (
         <div className={ChatStyles.emptyState}>
           <div>Seleccioná un chat o creá uno nuevo</div>

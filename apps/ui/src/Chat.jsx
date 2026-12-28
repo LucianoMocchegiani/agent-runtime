@@ -11,7 +11,7 @@ import useChatComposer from './useChatComposer.js';
 import ChatComposer from './ChatComposer.jsx';
 import ToolApprovalPanel from './ToolApprovalPanel.jsx';
 import Icon from './Icon.jsx';
-export default function Chat({ conversationId, isVisible, delegationStatus, onOpenSidebar, onConversationUpdated, onActivityChange, onOpenConversation, pendingImage, onPendingImageConsumed }) {
+export default function Chat({ conversationId, isVisible, delegationStatus, onOpenSidebar, onConversationUpdated, onActivityChange, onOpenConversation, pendingImage, onPendingImageConsumed, pendingFile, onPendingFileConsumed }) {
   const [error, setError] = useState(null);
   const {
     conversationTitle,
@@ -37,6 +37,7 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
     clearImages,
     clearFiles,
     addImageDataUrl,
+    addFileDataUrl,
     removeImage,
     removeFile,
     handlePaste,
@@ -114,6 +115,12 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
     onPendingImageConsumed?.();
   }, [pendingImage, addImageDataUrl, onPendingImageConsumed]);
 
+  useEffect(() => {
+    if (!pendingFile) return;
+    addFileDataUrl(pendingFile.dataUrl, pendingFile.name, pendingFile.mediaType);
+    onPendingFileConsumed?.();
+  }, [pendingFile, addFileDataUrl, onPendingFileConsumed]);
+
   function canStartEditingMessage(message) {
     return !isLoading && !handsFreeMode && pendingImageReads === 0
       && images.length === 0 && files.length === 0 && !message.pending && message.role === 'user';
@@ -155,7 +162,7 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
           messages={messages}
           onResolved={() => loadMessages({ preserveHistory: true })}
         />
-        <MessageList messages={messages} onOpenConversation={onOpenConversation} onUseImage={addImageDataUrl} onEditMessage={!isLoading && !isDelegatedActive && !handsFreeMode && images.length === 0 ? startEditingMessage : null} />
+        <MessageList messages={messages} onOpenConversation={onOpenConversation} onUseImage={addImageDataUrl} onUseFile={addFileDataUrl} onEditMessage={!isLoading && !isDelegatedActive && !handsFreeMode && images.length === 0 ? startEditingMessage : null} />
         {isLoading && (
           <div className={ChatStyles.thinkingSlot}>
             {activity === 'thinking' && <ThinkingIndicator />}

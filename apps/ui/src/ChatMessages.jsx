@@ -18,18 +18,18 @@ export function ThinkingIndicator() {
   );
 }
 
-export function MessageList({ messages, onOpenConversation, onUseImage, onEditMessage }) {
-  return renderMessageList(messages, onOpenConversation, onUseImage, onEditMessage);
+export function MessageList({ messages, onOpenConversation, onUseImage, onUseFile, onEditMessage }) {
+  return renderMessageList(messages, onOpenConversation, onUseImage, onUseFile, onEditMessage);
 }
 
-function renderMessageList(messages, onOpenConversation, onUseImage, onEditMessage) {
+function renderMessageList(messages, onOpenConversation, onUseImage, onUseFile, onEditMessage) {
   const rendered = [];
   let index = 0;
 
   while (index < messages.length) {
     const message = messages[index];
     if (!isStackableTool(message)) {
-      rendered.push(<MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onEditMessage={onEditMessage} />);
+      rendered.push(<MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onUseFile={onUseFile} onEditMessage={onEditMessage} />);
       index++;
       continue;
     }
@@ -38,8 +38,8 @@ function renderMessageList(messages, onOpenConversation, onUseImage, onEditMessa
     index = stack.nextIndex;
 
     rendered.push(stack.messages.length > 1
-      ? <ToolStack key={`tool-stack-${message.id}`} messages={stack.messages} onOpenConversation={onOpenConversation} onUseImage={onUseImage} />
-      : <MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onEditMessage={onEditMessage} />);
+      ? <ToolStack key={`tool-stack-${message.id}`} messages={stack.messages} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onUseFile={onUseFile} />
+      : <MessageBubble key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onUseFile={onUseFile} onEditMessage={onEditMessage} />);
   }
 
   return rendered;
@@ -55,9 +55,9 @@ function formatTime(createdAt) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
 }
 
-function MessageBubble({ message, onOpenConversation, onUseImage, onEditMessage }) {
+function MessageBubble({ message, onOpenConversation, onUseImage, onUseFile, onEditMessage }) {
   if (message.role === 'tool') {
-    return <ToolMessage message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} />;
+    return <ToolMessage message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onUseFile={onUseFile} />;
   }
 
   const time = formatTime(message.createdAt);
