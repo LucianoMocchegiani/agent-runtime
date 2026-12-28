@@ -173,6 +173,7 @@ test('el composer adjunta archivos y muestra los generados para descargar', () =
   assert.match(chatComposerViewSource, /accept="\.xlsx,\.docx,\.pdf"/);
   assert.match(chatAttachmentsSource, /MAX_FILES = 5/);
   assert.match(chatTurnSource, /\[Archivo adjunto; no almacenado\]/);
+  assert.match(chatTurnSource, /const selectedFiles = editTarget \? \[\] : files;/);
   assert.match(chatTurnSource, /files: selectedFiles\.map/);
   assert.match(chatMessagesSource, /includes\('\[Archivo adjunto; no almacenado\]'\)/);
 });
