@@ -87,6 +87,16 @@ export type Message = {
   createdAt: string;
 };
 
+/** Imagen generada por el agente, derivada del tool-result de `image_generate`. */
+export type GeneratedImage = {
+  id: string;
+  conversationId: string;
+  prompt: string | null;
+  mimeType: string;
+  dataUrl: string;
+  createdAt: string;
+};
+
 /** Cursor de paginación de mensajes, ordenado por fecha e identificador. */
 export type MessageCursor = { createdAt: string; id: string };
 /** Página de mensajes con cursor de continuación. */

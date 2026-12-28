@@ -16,6 +16,7 @@ export type {
   Delegation,
   DelegationEvent,
   DelegationStatus,
+  GeneratedImage,
   Message,
   MessageCursor,
   MessageListOptions,

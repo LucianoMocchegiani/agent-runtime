@@ -20,6 +20,7 @@ import { mountUi } from './ui.js';
 import { delegationRoutes } from './delegations/routes.js';
 import { voiceRoutes } from './voice/routes.js';
 import { preferenceRoutes } from './preferences/routes.js';
+import { imageRoutes } from './images/routes.js';
 import { mcpConnectionRoutes, mcpOAuthCallbackRoutes } from './mcp-oauth/routes.js';
 
 type DependencyStatus = 'up' | 'down';
@@ -106,6 +107,7 @@ export function createApp(): Hono<AppEnv> {
   v1.route('/agent-profiles', agentProfileListRoutes);
   v1.route('/delegations', delegationRoutes);
   v1.route('/preferences', preferenceRoutes);
+  v1.route('/images', imageRoutes);
   v1.route('/mcp-connections', mcpConnectionRoutes);
   app.route('/v1', v1);
 

@@ -89,6 +89,14 @@ Disponibles solo si `DELEGATION_PAYLOAD_ENCRYPTION_KEY` está configurada.
 
 Los estados son `queued`, `running`, `completed`, `failed` e `interrupted`. Ver [README](../README.md#delegaciones-entre-conversaciones) para semántica y límites de reintento.
 
+## Imágenes generadas
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `GET` | `/v1/images` | `?limit=1..24&cursor=...`: página `{ items, hasMore, nextCursor }` de las imágenes que generó el agente en las conversaciones propias. |
+
+Cada ítem es `{ id, conversationId, prompt, mimeType, dataUrl, createdAt }`, derivado de los `tool-result` de `image_generate` (incluye el base64 en `dataUrl`). Si se elimina la conversación o se edita el mensaje que la generó, la imagen deja de aparecer.
+
 Errores JSON: `{ "error": "…" }`. Según la ruta, se usan estados HTTP 400, 401, 403, 404, 409, 413, 429, 500, 502 o 503.
 
 [← Flujos](./03-flujos.md) · [Índice](./00-indice.md)

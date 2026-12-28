@@ -8,6 +8,7 @@ import AdminConfig from './AdminConfig.jsx';
 import MemoryManager from './MemoryManager.jsx';
 import IdentitySettings from './IdentitySettings.jsx';
 import McpConnections from './McpConnections.jsx';
+import ImageLibrary from './ImageLibrary.jsx';
 import useDelegationTracking from './useDelegationTracking.js';
 
 export default function App() {
@@ -15,10 +16,7 @@ export default function App() {
   const [mountedConversations, setMountedConversations] = useState([]);
   const [conversationActivity, setConversationActivity] = useState({});
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [showAdmin, setShowAdmin] = useState(false);
-  const [showMemory, setShowMemory] = useState(false);
-  const [showIdentity, setShowIdentity] = useState(false);
-  const [showMcpConnections, setShowMcpConnections] = useState(() => Boolean(new URLSearchParams(window.location.search).get('mcp-oauth')));
+  const [panel, setPanel] = useState(() => (new URLSearchParams(window.location.search).get('mcp-oauth') ? 'mcp' : null));
   const [identityRevision, setIdentityRevision] = useState(0);
   const [conversationRefreshKey, setConversationRefreshKey] = useState(0);
   const refreshConversations = useCallback(() => setConversationRefreshKey(key => key + 1), []);
@@ -39,10 +37,12 @@ export default function App() {
     if (id) {
       setMountedConversations(current => current.includes(id) ? current : [...current, id]);
     }
-    setShowAdmin(false);
-    setShowMemory(false);
-    setShowIdentity(false);
-    setShowMcpConnections(false);
+    setPanel(null);
+    setIsSidebarOpen(false);
+  }
+
+  function openPanel(name) {
+    setPanel(name);
     setIsSidebarOpen(false);
   }
 
@@ -66,52 +66,21 @@ export default function App() {
     if (activeConv === id) setActiveConv(null);
   }, [activeConv]);
 
-  function openAdmin() {
-    setShowAdmin(true);
-    setShowMemory(false);
-    setShowIdentity(false);
-    setShowMcpConnections(false);
-    setIsSidebarOpen(false);
-  }
-
-  function openMemory() {
-    setShowMemory(true);
-    setShowAdmin(false);
-    setShowIdentity(false);
-    setShowMcpConnections(false);
-    setIsSidebarOpen(false);
-  }
-
-  function openIdentity() {
-    setShowIdentity(true);
-    setShowAdmin(false);
-    setShowMemory(false);
-    setShowMcpConnections(false);
-    setIsSidebarOpen(false);
-  }
-
-  function openMcpConnections() {
-    setShowMcpConnections(true);
-    setShowAdmin(false);
-    setShowMemory(false);
-    setShowIdentity(false);
-    setIsSidebarOpen(false);
-  }
-
   return (
     <div className={ChatStyles.appShell}>
       <ConversationList
         isSidebarOpen={isSidebarOpen}
-        hasActiveChat={Boolean(activeConv || showAdmin || showMemory || showIdentity || showMcpConnections)}
+        hasActiveChat={Boolean(activeConv || panel)}
         activeId={activeConv}
         activityByConversation={conversationActivity}
         delegationByConversation={delegationByConversation}
         onSelect={selectConversation}
         onArchive={handleArchive}
-        onOpenAdmin={openAdmin}
-        onOpenMemory={openMemory}
-        onOpenIdentity={openIdentity}
-        onOpenMcpConnections={openMcpConnections}
+        onOpenAdmin={() => openPanel('admin')}
+        onOpenMemory={() => openPanel('memory')}
+        onOpenIdentity={() => openPanel('identity')}
+        onOpenMcpConnections={() => openPanel('mcp')}
+        onOpenImages={() => openPanel('images')}
         refreshKey={conversationRefreshKey}
       />
       {isSidebarOpen && (
@@ -122,12 +91,12 @@ export default function App() {
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
-      <div className={ChatStyles.chatInstances} hidden={showAdmin || showMemory || showIdentity || showMcpConnections || !activeConv}>
+      <div className={ChatStyles.chatInstances} hidden={Boolean(panel) || !activeConv}>
         {mountedConversations.map(id => (
-          <div key={`${id}:${identityRevision}`} className={ChatStyles.chatInstance} hidden={showAdmin || showMemory || showIdentity || showMcpConnections || id !== activeConv}>
+          <div key={`${id}:${identityRevision}`} className={ChatStyles.chatInstance} hidden={Boolean(panel) || id !== activeConv}>
             <Chat
               conversationId={id}
-              isVisible={!showAdmin && !showMemory && !showIdentity && !showMcpConnections && id === activeConv}
+              isVisible={!panel && id === activeConv}
               delegationStatus={delegationByConversation[id]?.status}
               onOpenSidebar={() => setIsSidebarOpen(true)}
               onConversationUpdated={handleConversationUpdated}
@@ -137,14 +106,16 @@ export default function App() {
           </div>
         ))}
       </div>
-      {showAdmin ? (
-        <AdminConfig onBack={() => setShowAdmin(false)} />
-      ) : showMemory ? (
-        <MemoryManager onBack={() => setShowMemory(false)} />
-      ) : showIdentity ? (
-        <IdentitySettings onBack={() => setShowIdentity(false)} onBearerChange={handleIdentityChanged} />
-      ) : showMcpConnections ? (
-        <McpConnections onBack={() => setShowMcpConnections(false)} />
+      {panel === 'admin' ? (
+        <AdminConfig onBack={() => setPanel(null)} />
+      ) : panel === 'memory' ? (
+        <MemoryManager onBack={() => setPanel(null)} />
+      ) : panel === 'identity' ? (
+        <IdentitySettings onBack={() => setPanel(null)} onBearerChange={handleIdentityChanged} />
+      ) : panel === 'mcp' ? (
+        <McpConnections onBack={() => setPanel(null)} />
+      ) : panel === 'images' ? (
+        <ImageLibrary onBack={() => setPanel(null)} onOpenConversation={selectConversation} />
       ) : !activeConv ? (
         <div className={ChatStyles.emptyState}>
           <div>Seleccioná un chat o creá uno nuevo</div>
