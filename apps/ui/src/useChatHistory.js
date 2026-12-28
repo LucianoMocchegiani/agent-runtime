@@ -25,6 +25,7 @@ export default function useChatHistory({ conversationId, isVisible, delegationSt
   const hasMoreMessagesRef = useRef(false);
   const loadingOlderRef = useRef(false);
   const scrollRestoreRef = useRef(null);
+  const lastScrollHeightRef = useRef(0);
   messagesRef.current = messages;
   hasMoreMessagesRef.current = hasMoreMessages;
 
@@ -46,7 +47,14 @@ export default function useChatHistory({ conversationId, isVisible, delegationSt
       if (preserveHistory) {
         const retained = messagesRef.current.filter(message => !message.pending && !(message.status === 'interrupted'
           && latestItems.some(item => item.role === message.role && item.status === 'interrupted' && item.content === message.content)));
-        const merged = new Map([...retained, ...latestItems].map(message => [message.id, message]));
+        const retainedIds = new Set(retained.map(message => message.id));
+        const pending = messagesRef.current.filter(message => message.pending);
+        const fresh = latestItems.filter(item => !retainedIds.has(item.id));
+        // Reusar las keys locales del turno evita remontar las burbujas al recargar:
+        // remontarlas colapsa el contenedor y el scroll se va para arriba.
+        const sameShape = pending.length === fresh.length && pending.every((message, index) => message.role === fresh[index].role);
+        const reconciled = sameShape ? fresh.map((item, index) => ({ ...item, id: pending[index].id })) : fresh;
+        const merged = new Map([...retained, ...reconciled].map(message => [message.id, message]));
         setMessages(sortMessages([...merged.values()]));
         setHasMoreMessages(hasMoreMessagesRef.current || page.hasMore);
       } else {
@@ -121,6 +129,10 @@ export default function useChatHistory({ conversationId, isVisible, delegationSt
   const handleMessagesScroll = useCallback(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
+    const previousHeight = lastScrollHeightRef.current;
+    lastScrollHeightRef.current = container.scrollHeight;
+    // Un scroll que sólo reacomoda al encogerse el contenido no es intención del usuario.
+    if (container.scrollHeight < previousHeight && shouldStickToBottomRef.current) return;
     const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
     // Solo retomamos el seguimiento cuando el usuario vuelve realmente al final.
     shouldStickToBottomRef.current = distanceFromBottom <= BOTTOM_SCROLL_THRESHOLD;

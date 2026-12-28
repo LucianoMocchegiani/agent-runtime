@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export default function useCursorPagination({
   fetchPage,
   resetKey,
+  refreshToken,
   limit = 20,
   rootMargin = '120px',
   loadErrorMessage,
@@ -19,6 +20,7 @@ export default function useCursorPagination({
   const sentinelRef = useRef(null);
   const loadingMoreRef = useRef(false);
   const generationRef = useRef(0);
+  const prevRefreshTokenRef = useRef(refreshToken);
 
   useEffect(() => {
     let active = true;
@@ -51,6 +53,27 @@ export default function useCursorPagination({
       if (generationRef.current === generation) generationRef.current++;
     };
   }, [fetchPage, limit, loadErrorMessage, resetKey]);
+
+  // Revalidación silenciosa: refresca la primera página sin vaciar la lista ni mostrar "Cargando…".
+  useEffect(() => {
+    if (refreshToken === undefined || prevRefreshTokenRef.current === refreshToken) return undefined;
+    prevRefreshTokenRef.current = refreshToken;
+    let active = true;
+    const generation = ++generationRef.current;
+    fetchPage({ limit })
+      .then(page => {
+        if (!active || generationRef.current !== generation) return;
+        setItems(current => {
+          const pageIds = new Set(page.items.map(item => item.id));
+          return [...page.items, ...current.filter(item => !pageIds.has(item.id))];
+        });
+        setHasMore(page.hasMore);
+        setNextCursor(page.nextCursor);
+        setLoadState('ready');
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [fetchPage, limit, refreshToken]);
 
   const loadMore = useCallback(async () => {
     if (loadingMoreRef.current || !hasMore || !nextCursor) return;
