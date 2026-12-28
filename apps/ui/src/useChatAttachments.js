@@ -190,6 +190,18 @@ export default function useChatAttachments({ setError }) {
     replaceImages(current => [...current, { dataUrl, name }]);
   }, [replaceImages, setError]);
 
+  const addFileDataUrl = useCallback((dataUrl, name, mediaType) => {
+    if (filesRef.current.length >= MAX_FILES) {
+      setError(`Podés adjuntar hasta ${MAX_FILES} archivos por mensaje.`);
+      return;
+    }
+    if (dataUrl.length * 0.75 > MAX_FILE_SIZE) {
+      setError('El archivo supera el límite de 10 MB y no se puede adjuntar.');
+      return;
+    }
+    replaceFiles(current => [...current, { dataUrl, name, mediaType }]);
+  }, [replaceFiles, setError]);
+
   const clearImages = useCallback(() => replaceImages([]), [replaceImages]);
   const removeImage = useCallback(index => replaceImages(current => current.filter((_, imageIndex) => imageIndex !== index)), [replaceImages]);
 
@@ -201,6 +213,7 @@ export default function useChatAttachments({ setError }) {
     setIsAttachMenuOpen,
     clearImages,
     addImageDataUrl,
+    addFileDataUrl,
     removeImage,
     handlePaste,
     handleFileSelection,

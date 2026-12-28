@@ -14,7 +14,7 @@ const delegationLabels = {
   running: 'Conversación delegada',
 };
 
-export default function ConversationList({ isSidebarOpen = false, hasActiveChat = false, activeId, activityByConversation = {}, delegationByConversation = {}, onSelect, onArchive, onOpenAdmin, onOpenMemory, onOpenIdentity, onOpenMcpConnections, onOpenImages, refreshKey }) {
+export default function ConversationList({ isSidebarOpen = false, hasActiveChat = false, activeId, activityByConversation = {}, delegationByConversation = {}, onSelect, onArchive, onOpenAdmin, onOpenMemory, onOpenIdentity, onOpenMcpConnections, onOpenImages, onOpenFiles, refreshKey }) {
   const [showArchived, setShowArchived] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
@@ -128,6 +128,7 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenMemory} aria-label="Preferencias" title="Ver y administrar preferencias guardadas"><Icon name="memory" /><span>Preferencias</span></button>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenMcpConnections} aria-label="Conexiones MCP" title="Conectar servidores MCP con OAuth"><Icon name="link" /><span>MCP</span></button>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenImages} aria-label="Imágenes generadas" title="Ver las imágenes que generó el agente"><Icon name="image" /><span>Imágenes</span></button>
+        <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenFiles} aria-label="Archivos generados" title="Ver los archivos que generó el agente"><Icon name="attach" /><span>Archivos</span></button>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenAdmin} aria-label="Configuración" title="Configuración del runtime"><Icon name="settings" /><span>Configuración</span></button>
       </div>
       <div className={styles.conversationHeadingRow}>

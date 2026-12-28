@@ -7,6 +7,7 @@ import { createMessagesApi } from './messages.js';
 import { createMcpConnectionsApi } from './mcp-connections.js';
 import { createPreferencesApi } from './preferences.js';
 import { createImagesApi } from './images.js';
+import { createFilesApi } from './files.js';
 import { createVoiceApi } from './voice.js';
 import type { ClientConfig } from './types.js';
 
@@ -26,6 +27,7 @@ export type {
   DelegationEvent,
   DelegationStatus,
   GeneratedImage,
+  GeneratedFile,
   Message,
   MessageCursor,
   MessageListOptions,
@@ -53,6 +55,7 @@ export function createClient(config: ClientConfig) {
     conversations: createConversationsApi(config),
     preferences: createPreferencesApi(config),
     images: createImagesApi(config),
+    files: createFilesApi(config),
     ...catalog,
     delegations: createDelegationsApi(config),
     voice: createVoiceApi(config),

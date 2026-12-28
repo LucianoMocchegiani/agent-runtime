@@ -30,7 +30,7 @@ export function collectToolMessages(messages, startIndex) {
 
 
 
-export function ToolStack({ messages, onOpenConversation, onUseImage }) {
+export function ToolStack({ messages, onOpenConversation, onUseImage, onUseFile }) {
 
   const names = [...new Set(messages.map(message => message.toolName || 'Herramienta'))];
 
@@ -62,7 +62,7 @@ export function ToolStack({ messages, onOpenConversation, onUseImage }) {
 
       <div className={ChatStyles.toolStackItems}>
 
-        {messages.map(message => <ToolMessage key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} />)}
+        {messages.map(message => <ToolMessage key={message.id} message={message} onOpenConversation={onOpenConversation} onUseImage={onUseImage} onUseFile={onUseFile} />)}
 
       </div>
 
@@ -74,7 +74,7 @@ export function ToolStack({ messages, onOpenConversation, onUseImage }) {
 
 
 
-export function ToolMessage({ message, onOpenConversation, onUseImage }) {
+export function ToolMessage({ message, onOpenConversation, onUseImage, onUseFile }) {
 
   const delegation = message.toolName === 'delegate_to_conversation' ? parseDelegation(message.toolResult) : null;
 
@@ -424,20 +424,30 @@ export function collectToolFiles(value) {
 
   return blocks
 
-    .filter(block => block?.type === 'file' && typeof block.data === 'string' && block.mimeType)
+    .filter(block => block?.type === 'file' && typeof block.data === 'string' && (block.mimeType ?? block.mediaType))
 
     .map(block => ({
       name: typeof block.filename === 'string' && block.filename ? block.filename : 'archivo',
-      dataUrl: `data:${block.mimeType};base64,${block.data}`,
+      dataUrl: `data:${block.mimeType ?? block.mediaType};base64,${block.data}`,
     }));
 
 }
 
-export function ToolFile({ file }) {
+export function ToolFile({ file, onUseFile }) {
 
   return (
 
-    <a className={ChatStyles.toolImageDownload} href={file.dataUrl} download={file.name}>Descargar {file.name}</a>
+    <div className={ChatStyles.toolImageActions}>
+
+      <a className={ChatStyles.toolImageDownload} href={file.dataUrl} download={file.name}>Descargar {file.name}</a>
+
+      {onUseFile && (
+        <button type="button" className={ChatStyles.toolImageDownload} onClick={() => onUseFile(file.dataUrl, file.name, file.mediaType)}>
+          Usar como contexto
+        </button>
+      )}
+
+    </div>
 
   );
 

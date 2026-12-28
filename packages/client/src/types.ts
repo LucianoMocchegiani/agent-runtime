@@ -97,6 +97,16 @@ export type GeneratedImage = {
   createdAt: string;
 };
 
+/** Archivo generado por el agente, derivado del tool-result de `file_create`. */
+export type GeneratedFile = {
+  id: string;
+  conversationId: string;
+  filename: string;
+  mediaType: string;
+  dataUrl: string;
+  createdAt: string;
+};
+
 /** Cursor de paginación de mensajes, ordenado por fecha e identificador. */
 export type MessageCursor = { createdAt: string; id: string };
 /** Página de mensajes con cursor de continuación. */
