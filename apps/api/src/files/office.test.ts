@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import ExcelJS from 'exceljs';
 import { unzipSync } from 'fflate';
-import { extractDocxStyle, extractFileText, renderFile, sanitizeFileStyle, FILE_MEDIA_TYPES } from './office.js';
+import { extractDocxStyle, extractDocxStyleList, extractFileText, renderFile, sanitizeFileStyle, FILE_MEDIA_TYPES } from './office.js';
 
 test('renderFile genera xlsx y extractFileText recupera el texto', async () => {
   const { data, mediaType, filename } = await renderFile({
@@ -102,7 +102,34 @@ test('extractDocxStyle ignora valores fuera de rango y un docx sin estilo no rom
   assert.ok((await extractFileText(new Uint8Array(cleaned.data), FILE_MEDIA_TYPES.docx)).includes('a'));
 });
 
-test('renderFile genera pdf y extractFileText recupera el texto', async () => {
+test('docx con paragraphs+runs: color por tramo y estilo por id', async () => {
+  const { data, mediaType } = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    styles: [{ id: 'MiTitulo', name: 'Mi Título', font: 'Georgia', fontSizePt: 18, color: 'AA0000', bold: true }],
+    paragraphs: [
+      { text: 'Experiencia', style: 'MiTitulo' },
+      { runs: [{ text: 'Normal ' }, { text: 'rojo', color: 'FF0000' }, { text: ' y ', italic: true }] },
+    ],
+  });
+  const text = await extractFileText(new Uint8Array(data), mediaType);
+  assert.match(text, /Experiencia/);
+  assert.match(text, /Normal rojo\*? y/);
+  const zip = unzipSync(new Uint8Array(data), { filter: f => f.name === 'word/document.xml' || f.name === 'word/styles.xml' });
+  const document = Buffer.from(zip['word/document.xml']).toString('utf8');
+  const styles = Buffer.from(zip['word/styles.xml']).toString('utf8');
+  assert.ok(document.includes('FF0000'), 'color del run');
+  assert.ok(document.includes('MiTitulo'), 'style por id en el párrafo');
+  assert.ok(styles.includes('Georgia') && styles.includes('AA0000'), 'estilo definido por el modelo');
+  const list = extractDocxStyleList(new Uint8Array(data));
+  const mine = list.find(style => style.id === 'MiTitulo');
+  assert.ok(mine, 'docx_styles_list ve el estilo nuevo');
+  assert.equal(mine?.font, 'Georgia');
+  assert.equal(mine?.fontSizePt, 18);
+  assert.equal(mine?.color, 'AA0000');
+  assert.equal(mine?.bold, true);
+});
+
+test('xlsx pinta la cabecera y un color inválido se descarta', async () => {
   const { data, mediaType, filename } = await renderFile({
     format: 'pdf',
     filename: 'informe',

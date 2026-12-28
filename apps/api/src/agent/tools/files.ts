@@ -1,33 +1,121 @@
 import { jsonSchema, tool, type Tool } from 'ai';
-import { FILE_FORMATS, renderFile, type FileStyle, type FileFormat } from '../../files/office.js';
+import {
+  FILE_FORMATS,
+  FILE_MEDIA_TYPES,
+  extractDocxStyleList,
+  renderFile,
+  type DocxParagraph,
+  type DocxStyleDef,
+  type FileStyle,
+  type FileFormat,
+} from '../../files/office.js';
+import type { AgentToolContext } from './context.js';
+
+const STYLE_PROPS = {
+  font: { type: 'string', description: 'Fuente del texto (p. ej. "Arial").' },
+  fontSizePt: { type: 'number', description: 'Tamaño del texto en puntos.' },
+  color: { type: 'string', description: 'Color del texto, hex sin # (p. ej. "333333").' },
+  alignment: { type: 'string', enum: ['left', 'right', 'center', 'both', 'start', 'end'] },
+};
 
 /**
  * Construye las herramientas de archivos del agente. No requieren configuración:
  * escriben y devuelven el archivo como bloque `file`, que la UI descarga.
  */
-export function buildFileTools(): Record<string, Tool> {
+export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToolContext): Record<string, Tool> {
+  const docxFiles = files.filter(file => file.mediaType === FILE_MEDIA_TYPES.docx);
+  const docxNames = docxFiles.map(file => file.name);
+
   return {
+    docx_styles_list: tool({
+      description:
+        'Lista los estilos de párrafo de un DOCX adjunto con sus propiedades efectivas (id, nombre, fuente, tamaño, color, negrita, alineación). Usala antes de regenerar o cambiar un DOCX para ver qué estilos tiene y cuáles podés reusar o pisar con `file_create`.',
+      inputSchema: jsonSchema<{ file?: string }>({
+        type: 'object',
+        properties: {
+          file: { type: 'string', description: 'Nombre del DOCX adjunto. Obligatorio si hay más de uno.' },
+        },
+        additionalProperties: false,
+      }),
+      execute: async ({ file }) => {
+        const target = file ? docxFiles.find(f => f.name === file) : docxFiles[0];
+        if (!target) {
+          return { error: `No hay un DOCX adjunto con ese nombre. Disponibles: ${docxNames.join(', ') || '(ninguno)'}` };
+        }
+        return { file: target.name, styles: extractDocxStyleList(target.data) };
+      },
+    }),
+
     file_create: tool({
       description:
-        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas). En DOCX podés dar formato: `# `, `## `, `### ` para títulos, `- ` para viñetas y `**texto**` para negrita.',
-      inputSchema: jsonSchema<{ format: FileFormat; filename: string; title?: string; lines: string[]; style?: FileStyle }>({
+        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas). En DOCX podés usar `paragraphs` en lugar de `lines` para dar formato por tramo (`runs` con negrita/itálica/color) y aplicar un `style` por id (p. ej. "Heading1"). Con `styles` definís o pisás estilos de párrafo por id.',
+      inputSchema: jsonSchema<{
+        format: FileFormat;
+        filename: string;
+        title?: string;
+        lines?: string[];
+        paragraphs?: DocxParagraph[];
+        styles?: DocxStyleDef[];
+        style?: FileStyle;
+      }>({
         type: 'object',
         properties: {
           format: { type: 'string', enum: [...FILE_FORMATS], description: 'Formato del archivo a generar.' },
           filename: { type: 'string', description: 'Nombre del archivo, sin la extensión.' },
           title: { type: 'string', description: 'Título opcional del documento.' },
           lines: { type: 'array', items: { type: 'string' }, description: 'Líneas o filas del contenido.' },
+          paragraphs: {
+            type: 'array',
+            description:
+              'Solo DOCX. Reemplaza a `lines`. Cada párrafo puede traer `text` (admite `# `, `- ` y `**negrita**`), o `runs` con formato por tramo, y un `style` por id de Word (p. ej. "Heading1").',
+            items: {
+              type: 'object',
+              properties: {
+                text: { type: 'string' },
+                style: { type: 'string', description: 'Id de estilo de párrafo (p. ej. "Heading1", "Title").' },
+                runs: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      text: { type: 'string' },
+                      bold: { type: 'boolean' },
+                      italic: { type: 'boolean' },
+                      color: { type: 'string', description: 'Hex sin # (p. ej. "C00000").' },
+                    },
+                    required: ['text'],
+                    additionalProperties: false,
+                  },
+                },
+              },
+              additionalProperties: false,
+            },
+          },
+          styles: {
+            type: 'array',
+            description:
+              'Solo DOCX. Estilos de párrafo por id: definen o pisan los de docx (o los del adjunto si usás su id).',
+            items: {
+              type: 'object',
+              properties: {
+                id: { type: 'string' },
+                name: { type: 'string' },
+                ...STYLE_PROPS,
+                bold: { type: 'boolean' },
+                italic: { type: 'boolean' },
+              },
+              required: ['id'],
+              additionalProperties: false,
+            },
+          },
           style: {
             type: 'object',
             description:
               'Opcional. Colores en hex sin # (p. ej. "1F4E79"). Si el usuario adjuntó un archivo, copiá su "Estilo del documento" y cambiá sólo lo que pidió. Si pide un estilo nuevo, escribilo acá. Medidas en twips (1 pt = 20 twips).',
             properties: {
-              font: { type: 'string', description: 'Fuente del texto (p. ej. "Arial").' },
-              fontSizePt: { type: 'number', description: 'Tamaño del texto en puntos.' },
-              color: { type: 'string', description: 'Color del texto, hex sin # (p. ej. "333333").' },
+              ...STYLE_PROPS,
               headingColor: { type: 'string', description: 'Color de los títulos, hex sin #.' },
               headingSizePt: { type: 'number', description: 'Tamaño de los títulos en puntos.' },
-              alignment: { type: 'string', enum: ['left', 'right', 'center', 'both', 'start', 'end'] },
               page: { type: 'object', properties: { width: { type: 'number' }, height: { type: 'number' } } },
               margin: {
                 type: 'object',
@@ -39,11 +127,12 @@ export function buildFileTools(): Record<string, Tool> {
             },
           },
         },
-        required: ['format', 'filename', 'lines'],
+        required: ['format', 'filename'],
         additionalProperties: false,
       }),
-      execute: async ({ format, filename, title, lines, style }) => {
-        const rendered = await renderFile({ format, filename, title, lines, style });
+      execute: async ({ format, filename, title, lines, paragraphs, styles, style }) => {
+        const body = lines ?? [];
+        const rendered = await renderFile({ format, filename, title, lines: body, paragraphs, styles, style });
         return {
           content: [{
             type: 'file' as const,

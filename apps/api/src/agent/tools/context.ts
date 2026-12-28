@@ -11,4 +11,6 @@ export type AgentToolContext = {
   confirmUserOnlyTools: boolean;
   imageGeneration: boolean;
   imageConfig: ImageConfig;
+  /** Archivos adjuntos del turno (bytes en memoria, no persistidos). */
+  files?: Array<{ name: string; mediaType: string; data: Uint8Array }>;
 };

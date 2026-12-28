@@ -42,7 +42,47 @@ export type FileStyle = {
   headerFill?: string;
 };
 
-type FileContent = { format: FileFormat; filename: string; title?: string; lines: string[]; style?: FileStyle };
+/** Un tramo de texto con formato propio dentro de un párrafo DOCX. */
+export type DocxRun = { text: string; bold?: boolean; italic?: boolean; color?: string };
+
+/** Un párrafo DOCX: texto plano (con el markup de `lines`) o runs con formato, y opcionalmente un estilo. */
+export type DocxParagraph = { text?: string; style?: string; runs?: DocxRun[] };
+
+/** Definición (o redefinición) de un estilo de párrafo DOCX, por su id de Word. */
+export type DocxStyleDef = {
+  id: string;
+  name?: string;
+  font?: string;
+  fontSizePt?: number;
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  alignment?: Alignment;
+};
+
+/** Estilo de párrafo leído de un DOCX, con sus propiedades resueltas. */
+export type DocxStyleInfo = {
+  id: string;
+  name?: string;
+  font?: string;
+  fontSizePt?: number;
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  alignment?: Alignment;
+};
+
+type FileContent = {
+  format: FileFormat;
+  filename: string;
+  title?: string;
+  lines: string[];
+  /** Si viene, reemplaza a `lines` en DOCX. */
+  paragraphs?: DocxParagraph[];
+  /** Estilos de párrafo por id (p. ej. `Heading1`); pisan los que trae docx. */
+  styles?: DocxStyleDef[];
+  style?: FileStyle;
+};
 
 const positive = (value: unknown, max = 50_000): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= max ? value : undefined;
@@ -67,6 +107,43 @@ export function sanitizeFileStyle(style?: FileStyle): FileStyle | undefined {
       : undefined,
     headerFill: typeof style.headerFill === 'string' && HEX_COLOR.test(style.headerFill) ? style.headerFill : undefined,
   };
+}
+
+/** Acota los runs que manda el modelo: texto siempre, formato sólo si es válido. */
+export function sanitizeDocxRuns(runs?: DocxRun[]): DocxRun[] | undefined {
+  if (!Array.isArray(runs) || runs.length === 0) return undefined;
+  const out: DocxRun[] = [];
+  for (const run of runs) {
+    if (typeof run?.text !== 'string' || run.text === '') continue;
+    out.push({
+      text: run.text,
+      ...(run.bold === true ? { bold: true } : {}),
+      ...(run.italic === true ? { italic: true } : {}),
+      ...(typeof run.color === 'string' && HEX_COLOR.test(run.color) ? { color: run.color } : {}),
+    });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+/** Acota las definiciones de estilo que manda el modelo (id obligatorio y no vacío). */
+export function sanitizeDocxStyles(styles?: DocxStyleDef[]): DocxStyleDef[] | undefined {
+  if (!Array.isArray(styles)) return undefined;
+  const out: DocxStyleDef[] = [];
+  for (const style of styles) {
+    const id = typeof style?.id === 'string' ? style.id.trim() : '';
+    if (!id) continue;
+    out.push({
+      id: id.slice(0, 64),
+      ...(typeof style.name === 'string' ? { name: style.name.slice(0, 64) } : {}),
+      ...(typeof style.font === 'string' ? { font: style.font.slice(0, 64) } : {}),
+      ...(positive(style.fontSizePt, 400) ? { fontSizePt: positive(style.fontSizePt, 400) } : {}),
+      ...(typeof style.color === 'string' && HEX_COLOR.test(style.color) ? { color: style.color } : {}),
+      ...(style.bold === true ? { bold: true } : {}),
+      ...(style.italic === true ? { italic: true } : {}),
+      ...(style.alignment && ALIGNMENTS.has(style.alignment) ? { alignment: style.alignment } : {}),
+    });
+  }
+  return out.length > 0 ? out : undefined;
 }
 
 function normalizeFilename(filename: string, format: FileFormat): string {
@@ -101,7 +178,28 @@ export async function renderFile(content: FileContent): Promise<{ data: Buffer; 
     if (content.title) {
       children.push(new Paragraph({ text: content.title, heading: HeadingLevel.HEADING_1 }));
     }
-    for (const line of content.lines) children.push(docxParagraph(line, style));
+    const paragraphs = Array.isArray(content.paragraphs) ? content.paragraphs : undefined;
+    if (paragraphs) {
+      for (const paragraph of paragraphs) children.push(docxRichParagraph(paragraph, style));
+    } else {
+      for (const line of content.lines) children.push(docxParagraph(line, style));
+    }
+    const styleDefs = sanitizeDocxStyles(content.styles)?.map((def) => ({
+      id: def.id,
+      ...(def.name ? { name: def.name } : {}),
+      ...(def.alignment ? { paragraph: { alignment: def.alignment } } : {}),
+      ...(def.font || def.fontSizePt || def.color || def.bold || def.italic
+        ? {
+          run: {
+            ...(def.font ? { font: def.font } : {}),
+            ...(def.fontSizePt ? { size: Math.round(def.fontSizePt * 2) } : {}),
+            ...(def.color ? { color: def.color } : {}),
+            ...(def.bold ? { bold: true } : {}),
+            ...(def.italic ? { italics: true } : {}),
+          },
+        }
+        : {}),
+    })) ?? [];
     const headingRun = {
       ...(style?.headingColor ? { color: style.headingColor } : {}),
       ...(style?.headingSizePt ? { size: Math.round(style.headingSizePt * 2) } : {}),
@@ -118,6 +216,7 @@ export async function renderFile(content: FileContent): Promise<{ data: Buffer; 
           ...(Object.keys(defaultRun).length > 0 ? { document: { run: defaultRun } } : {}),
           ...(hasHeadingStyle ? { heading1: { run: headingRun }, heading2: { run: headingRun }, heading3: { run: headingRun } } : {}),
         },
+        ...(styleDefs.length > 0 ? { paragraphStyles: styleDefs } : {}),
       },
       sections: [{
         properties: style?.page || style?.margin
@@ -139,12 +238,16 @@ export async function renderFile(content: FileContent): Promise<{ data: Buffer; 
  * Markup mínimo en `lines` para DOCX: `# `/`## `/`### ` = títulos, `- ` = viñeta,
  * `**texto**` = negrita. Sin markup, la línea sale como párrafo plano.
  */
-function docxParagraph(line: string, style?: FileStyle): Paragraph {
+function docxParagraph(line: string, style?: FileStyle, styleId?: string): Paragraph {
   const alignment = style?.alignment;
   const heading = /^(#{1,3})\s+(.*)$/.exec(line);
   if (heading) {
     const levels = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3];
-    return new Paragraph({ text: heading[2], heading: levels[heading[1].length - 1], ...(alignment ? { alignment } : {}) });
+    return new Paragraph({
+      text: heading[2],
+      ...(styleId ? { style: styleId } : { heading: levels[heading[1].length - 1] }),
+      ...(alignment ? { alignment } : {}),
+    });
   }
   const bullet = /^[-*]\s+(.*)$/.exec(line);
   const body = bullet ? bullet[1] : line;
@@ -156,7 +259,28 @@ function docxParagraph(line: string, style?: FileStyle): Paragraph {
   return new Paragraph({
     children: runs,
     ...(bullet ? { bullet: { level: 0 } } : {}),
+    ...(styleId ? { style: styleId } : {}),
     ...(alignment && !bullet ? { alignment } : {}),
+  });
+}
+
+/**
+ * Párrafo DOCX con runs con formato y/o un estilo por id de Word (p. ej. `Heading1`).
+ * Si trae `runs` se usan; si no, `text` pasa por el markup de `docxParagraph`.
+ */
+function docxRichParagraph(paragraph: DocxParagraph, style?: FileStyle): Paragraph {
+  const styleId = typeof paragraph.style === 'string' && paragraph.style.trim() ? paragraph.style.trim() : undefined;
+  const runs = sanitizeDocxRuns(paragraph.runs);
+  if (!runs) return docxParagraph(paragraph.text ?? '', style, styleId);
+  return new Paragraph({
+    children: runs.map(run => new TextRun({
+      text: run.text,
+      ...(run.bold ? { bold: true } : {}),
+      ...(run.italic ? { italics: true } : {}),
+      ...(run.color ? { color: run.color } : style?.color ? { color: style.color } : {}),
+    })),
+    ...(styleId ? { style: styleId } : {}),
+    ...(style?.alignment ? { alignment: style.alignment } : {}),
   });
 }
 
@@ -219,6 +343,60 @@ export function extractDocxStyle(data: Uint8Array): FileStyle {
       }
       : undefined,
   };
+}
+
+/**
+ * Lista los estilos de párrafo de un DOCX con sus propiedades, siguiendo `basedOn`
+ * para que cada uno salga con los valores efectivos. Sin `name` propio se usa el id.
+ */
+export function extractDocxStyleList(data: Uint8Array): DocxStyleInfo[] {
+  const zip = unzipSync(data, { filter: (file) => file.name === 'word/styles.xml' });
+  const styles = zip['word/styles.xml'] ? Buffer.from(zip['word/styles.xml']).toString('utf8') : '';
+  const attr = (xml: string, tag: string, name: string): string | undefined =>
+    new RegExp(`<${tag}[^>]*\\s${name}="([^"]*)"`).exec(xml)?.[1];
+  const raw: Array<DocxStyleInfo & { basedOn?: string }> = [];
+  for (const match of styles.matchAll(/<w:style [^>]*w:type="paragraph"[^>]*>[\s\S]*?<\/w:style>/g)) {
+    const block = match[0];
+    const id = attr(block, 'w:style', 'w:styleId');
+    if (!id) continue;
+    const rPr = /<w:rPr>[\s\S]*?<\/w:rPr>/.exec(block)?.[0] ?? '';
+    const pPr = /<w:pPr>[\s\S]*?<\/w:pPr>/.exec(block)?.[0] ?? '';
+    const sz = Number(attr(rPr, 'w:sz', 'w:val'));
+    const color = attr(rPr, 'w:color', 'w:val');
+    raw.push({
+      id,
+      name: attr(block, 'w:name', 'w:val'),
+      basedOn: attr(block, 'w:basedOn', 'w:val'),
+      font: attr(rPr, 'w:rFonts', 'w:ascii'),
+      fontSizePt: Number.isFinite(sz) && sz > 0 ? sz / 2 : undefined,
+      color: color && HEX_COLOR.test(color) ? color : undefined,
+      bold: /<w:b\s*\/>|<w:b [^>]*w:val="(?:1|true)"/.test(rPr) ? true : undefined,
+      italic: /<w:i\s*\/>|<w:i [^>]*w:val="(?:1|true)"/.test(rPr) ? true : undefined,
+      alignment: attr(pPr, 'w:jc', 'w:val') as Alignment | undefined,
+    });
+  }
+  const byId = new Map(raw.map(style => [style.id, style]));
+  const resolved = raw.map((style) => {
+    const out: DocxStyleInfo & { basedOn?: string } = { ...style };
+    const seen = new Set<string>([style.id]);
+    let parentId = style.basedOn;
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId);
+      const parent = byId.get(parentId);
+      if (!parent) break;
+      out.font ??= parent.font;
+      out.fontSizePt ??= parent.fontSizePt;
+      out.color ??= parent.color;
+      out.bold ??= parent.bold;
+      out.italic ??= parent.italic;
+      out.alignment ??= parent.alignment;
+      out.name ??= parent.name;
+      parentId = parent.basedOn;
+    }
+    delete out.basedOn;
+    return out;
+  });
+  return resolved.filter(style => style.font || style.fontSizePt || style.color || style.bold || style.italic || style.alignment);
 }
 
 /** Extrae texto plano de un xlsx, docx o pdf; devuelve '' si el formato no se reconoce. */

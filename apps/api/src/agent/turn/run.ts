@@ -51,6 +51,7 @@ export async function streamAgentTurn(
     confirmUserOnlyTools: runtimeSettings.confirmUserOnlyTools === true && !isDelegation,
     imageGeneration: runtimeSettings.imageGeneration === true && !isDelegation,
     imageConfig: runtimeSettings.imageConfig,
+    files: options.files ?? [],
     signal: abortSignal,
   });
   const userOnlyToolNames = runtimeSettings.confirmUserOnlyTools === true && !isDelegation
