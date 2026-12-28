@@ -129,7 +129,34 @@ test('docx con paragraphs+runs: color por tramo y estilo por id', async () => {
   assert.equal(mine?.bold, true);
 });
 
-test('xlsx pinta la cabecera y un color inválido se descarta', async () => {
+test('docx conserva espaciado y borde inferior de los estilos, y alineación por párrafo', async () => {
+  const { data, mediaType } = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    style: { spacingAfterPt: 6, alignment: 'left' },
+    styles: [{ id: 'Ttulo1', name: 'Título 1', bold: true, spacingBeforePt: 12, spacingAfterPt: 4, borderBottom: true }],
+    paragraphs: [
+      { text: 'PERFIL PROFESIONAL', style: 'Ttulo1' },
+      { text: 'Luciano Mocchegiani', alignment: 'center' },
+    ],
+  });
+  const back = extractDocxStyle(new Uint8Array(data));
+  assert.equal(back.spacingAfterPt, 6);
+  const list = extractDocxStyleList(new Uint8Array(data));
+  const estilo = list.find(s => s.id === 'Ttulo1');
+  assert.ok(estilo, 'estilo con espaciado y borde');
+  assert.equal(estilo?.spacingBeforePt, 12);
+  assert.equal(estilo?.spacingAfterPt, 4);
+  assert.equal(estilo?.borderBottom, true);
+  const zip = unzipSync(new Uint8Array(data), { filter: f => f.name === 'word/styles.xml' || f.name === 'word/document.xml' });
+  const stylesXml = Buffer.from(zip['word/styles.xml']).toString('utf8');
+  const documentXml = Buffer.from(zip['word/document.xml']).toString('utf8');
+  assert.ok(stylesXml.includes('w:pBdr'), 'borde inferior en el estilo');
+  assert.ok(stylesXml.includes('w:spacing'), 'espaciado en el estilo');
+  assert.ok(documentXml.includes('w:jc w:val="center"'), 'párrafo centrado');
+  assert.match(await extractFileText(new Uint8Array(data), mediaType), /Luciano Mocchegiani/);
+});
+
+test('pdf se genera y extractFileText recupera el texto', async () => {
   const { data, mediaType, filename } = await renderFile({
     format: 'pdf',
     filename: 'informe',
