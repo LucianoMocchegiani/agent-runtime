@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import ExcelJS from 'exceljs';
 import { unzipSync } from 'fflate';
-import { extractDocxStyle, extractDocxStyleList, extractFileText, renderFile, sanitizeFileStyle, FILE_MEDIA_TYPES } from './office.js';
+import { extractDocxStyle, extractDocxStyleList, extractFileText, formatDocxStyleList, renderFile, sanitizeFileStyle, FILE_MEDIA_TYPES } from './office.js';
 
 test('renderFile genera xlsx y extractFileText recupera el texto', async () => {
   const { data, mediaType, filename } = await renderFile({
@@ -154,6 +154,18 @@ test('docx conserva espaciado y borde inferior de los estilos, y alineación por
   assert.ok(stylesXml.includes('w:spacing'), 'espaciado en el estilo');
   assert.ok(documentXml.includes('w:jc w:val="center"'), 'párrafo centrado');
   assert.match(await extractFileText(new Uint8Array(data), mediaType), /Luciano Mocchegiani/);
+});
+
+test('formatDocxStyleList devuelve una línea por estilo legible para el modelo', async () => {
+  const { data } = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    styles: [{ id: 'Seccion', name: 'Sección', bold: true, borderBottom: true, spacingBeforePt: 14 }],
+    paragraphs: [{ text: 'PERFIL PROFESIONAL', style: 'Seccion' }],
+  });
+  const list = extractDocxStyleList(new Uint8Array(data));
+  const text = formatDocxStyleList(list);
+  assert.match(text, /^- Seccion \(Sección\): bold, before 14pt, border-bottom$/m);
+  assert.ok(text.split('\n').length === list.length, 'una línea por estilo');
 });
 
 test('pdf se genera y extractFileText recupera el texto', async () => {

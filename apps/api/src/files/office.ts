@@ -464,8 +464,32 @@ export function extractDocxStyleList(data: Uint8Array): DocxStyleInfo[] {
     return out;
   });
   return resolved.filter(style =>
-    style.font || style.fontSizePt || style.color || style.bold || style.italic || style.alignment
-    || style.spacingBeforePt || style.spacingAfterPt || style.borderBottom);
+    // Deja fuera los estilos de fábrica que ningún archivo real usa (índices, notas).
+    !/^(?:TOC\d+|FootnoteText|EndnoteText|Strong)$/.test(style.id)
+    && (style.font || style.fontSizePt || style.color || style.bold || style.italic || style.alignment
+    || style.spacingBeforePt || style.spacingAfterPt || style.borderBottom));
+}
+
+/**
+ * Listado legible de estilos para el modelo: una línea por estilo, sólo con
+ * propiedades útiles. Evita volcar el JSON completo (decenas de estilos de fábrica).
+ */
+export function formatDocxStyleList(styles: DocxStyleInfo[]): string {
+  return styles.map((style) => {
+    const props = [
+      style.font,
+      style.fontSizePt ? `${style.fontSizePt}pt` : '',
+      style.color ? `#${style.color}` : '',
+      style.bold ? 'bold' : '',
+      style.italic ? 'italic' : '',
+      style.alignment ?? '',
+      style.spacingBeforePt ? `before ${style.spacingBeforePt}pt` : '',
+      style.spacingAfterPt ? `after ${style.spacingAfterPt}pt` : '',
+      style.borderBottom ? 'border-bottom' : '',
+    ].filter(Boolean).join(', ');
+    const name = style.name && style.name !== style.id ? ` (${style.name})` : '';
+    return `- ${style.id}${name}: ${props || '(sin propiedades)'}`;
+  }).join('\n');
 }
 
 /** Extrae texto plano de un xlsx, docx o pdf; devuelve '' si el formato no se reconoce. */
