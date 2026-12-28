@@ -219,22 +219,45 @@ test('copyDocx conserva el documento original y agrega párrafos al final', asyn
     paragraphs: [{ text: 'PERFIL PROFESIONAL', style: 'Seccion' }, { text: 'Texto del CV' }],
   });
   const copy = copyDocx(new Uint8Array(original.data), ['Línea agregada al final']);
-  const text = await extractFileText(new Uint8Array(copy), FILE_MEDIA_TYPES.docx);
+  const text = await extractFileText(new Uint8Array(copy.data), FILE_MEDIA_TYPES.docx);
   // el contenido original queda intacto y el agregado va al final
   assert.match(text, /PERFIL PROFESIONAL/);
   assert.match(text, /Texto del CV/);
   assert.ok(text.lastIndexOf('Línea agregada al final') > text.lastIndexOf('Texto del CV'));
   // sin agregado la copia es el mismo archivo
-  assert.deepEqual(copyDocx(new Uint8Array(original.data)), Buffer.from(original.data));
+  assert.deepEqual(copyDocx(new Uint8Array(original.data)).data, Buffer.from(original.data));
   // los párrafos nuevos van antes de sectPr, no lo pisan
-  const zip = unzipSync(new Uint8Array(copy), { filter: f => f.name === 'word/document.xml' || f.name === 'word/styles.xml' });
+  const zip = unzipSync(new Uint8Array(copy.data), { filter: f => f.name === 'word/document.xml' || f.name === 'word/styles.xml' });
   const docXml = Buffer.from(zip['word/document.xml']).toString('utf8');
   assert.match(docXml, /Línea agregada al final<\/w:t><\/w:r><\/w:p><w:sectPr/);
   assert.ok(Buffer.from(zip['word/styles.xml']).toString('utf8').includes('Seccion'), 'el estilo del original sigue');
   // los < > & se escapan en el XML y mammoth los devuelve escapados en el markdown
   const withSymbols = copyDocx(new Uint8Array(original.data), ['a < b & c']);
-  assert.match(await extractFileText(new Uint8Array(withSymbols), FILE_MEDIA_TYPES.docx), /a \\< b \\& c/);
+  assert.match(await extractFileText(new Uint8Array(withSymbols.data), FILE_MEDIA_TYPES.docx), /a \\< b \\& c/);
   assert.throws(() => copyDocx(Buffer.from('no es un docx')));
+});
+
+test('copyDocx replace cambia el texto aunque Word lo haya partido en varios runs y conserva la negrita', async () => {
+  const original = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    paragraphs: [{
+      runs: [
+        { text: 'Lider', bold: true }, { text: ' ' }, { text: 'Tecnico' }, { text: ', desarrollo full stack' },
+      ],
+    }],
+  });
+  const { data, replaced } = copyDocx(new Uint8Array(original.data), [], [{ from: 'Lider Tecnico', to: 'Tech Lead' }]);
+  const text = await extractFileText(new Uint8Array(data), FILE_MEDIA_TYPES.docx);
+  assert.equal(replaced, 1);
+  assert.match(text, /__Tech Lead__/);
+  assert.doesNotMatch(text, /Tecnico/);
+  // sin match no toca el archivo y avisa con replaced = 0
+  const miss = copyDocx(new Uint8Array(original.data), [], [{ from: 'No existe', to: 'x' }]);
+  assert.equal(miss.replaced, 0);
+  assert.deepEqual(miss.data, Buffer.from(original.data));
+  // un `to` que contiene el `from` no queda en loop
+  const loop = copyDocx(new Uint8Array(original.data), [], [{ from: 'Tecnico', to: 'Tecnico Senior' }]);
+  assert.equal(loop.replaced, 1);
 });
 
 test('extractDocxStyle toma color y tamaño del estilo de título que el documento usa, no del Heading1 de fábrica', async () => {

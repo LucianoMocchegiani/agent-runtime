@@ -348,11 +348,60 @@ function renderPdf(content: FileContent): Promise<Buffer> {
   });
 }
 
+/** Un reemplazo de texto dentro de un párrafo del DOCX. */
+export type DocxReplace = { from: string; to: string };
+
+const xmlDecode = (text: string) => text
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+const xmlEncode = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 /**
- * Copia un DOCX tal cual (mismo document.xml, mismas tablas, estilos y runs) y
- * agrega los párrafos de `append` al final. Reemplaza regenerar el documento a mano.
+ * Reemplaza texto dentro de un párrafo aunque Word lo haya partido en varios runs
+ * (Word corta en cada corrección). Mantiene el formato del run donde empieza el match.
  */
-export function copyDocx(data: Uint8Array, append: string[] = []): Buffer {
+function replaceInRuns(paragraphXml: string, pairs: DocxReplace[]): { xml: string; count: number } {
+  const re = /(<w:t(?:\s[^>]*)?>)([\s\S]*?)(<\/w:t>)/g;
+  const parts: string[] = [];
+  for (const match of paragraphXml.matchAll(re)) parts.push(xmlDecode(match[2]));
+  if (parts.length === 0) return { xml: paragraphXml, count: 0 };
+  let count = 0;
+  for (const { from, to } of pairs) {
+    if (!from) continue;
+    let searchFrom = 0;
+    for (;;) {
+      const joined = parts.join('');
+      const at = joined.indexOf(from, searchFrom);
+      if (at === -1) break;
+      const end = at + from.length;
+      let pos = 0;
+      let placed = false;
+      for (let i = 0; i < parts.length; i++) {
+        const start = pos;
+        const stop = pos + parts[i].length;
+        pos = stop;
+        if (stop <= at || start >= end) continue;
+        const a = Math.max(at, start) - start;
+        const b = Math.min(end, stop) - start;
+        parts[i] = parts[i].slice(0, a) + (placed ? '' : to) + parts[i].slice(b);
+        placed = true;
+      }
+      count++;
+      searchFrom = at + to.length;
+    }
+  }
+  if (count === 0) return { xml: paragraphXml, count: 0 };
+  let i = 0;
+  const out = paragraphXml.replace(re, (_full, head: string, _inner: string, tail: string) =>
+    `${head}${xmlEncode(parts[i++] ?? '')}${tail}`);
+  return { xml: out, count };
+}
+
+/**
+ * Copia un DOCX tal cual (mismo document.xml, mismas tablas, estilos y runs), aplica
+ * `replace` (texto buscado dentro de un párrafo) y agrega los párrafos de `append` al final.
+ * Reemplaza regenerar el documento a mano.
+ */
+export function copyDocx(data: Uint8Array, append: string[] = [], replace: DocxReplace[] = []): { data: Buffer; replaced: number } {
   const zip = unzipSync(data);
   const docXml = zip['word/document.xml'];
   if (!docXml) throw new Error('El archivo adjunto no es un DOCX válido: falta word/document.xml.');
@@ -362,13 +411,23 @@ export function copyDocx(data: Uint8Array, append: string[] = []): Buffer {
     .filter(line => line !== '')
     .map(text => `<w:p><w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`)
     .join('');
-  if (!extra) return Buffer.from(data);
+  if (!extra && replace.length === 0) return { data: Buffer.from(data), replaced: 0 };
   // Los párrafos nuevos van antes de sectPr, que cierra el body.
-  const body = /(<w:sectPr[\s\S]*?<\/w:sectPr>)?<\/w:body>/.exec(xml);
-  if (!body) throw new Error('El DOCX no tiene w:body: no se puede agregar contenido.');
-  const withExtra = xml.replace(body[0], `${extra}${body[0]}`);
+  const body = extra ? /(<w:sectPr[\s\S]*?<\/w:sectPr>)?<\/w:body>/.exec(xml) : null;
+  if (extra && !body) throw new Error('El DOCX no tiene w:body: no se puede agregar contenido.');
+  let withExtra = xml;
+  let replaced = 0;
+  if (replace.length > 0) {
+    withExtra = xml.replace(/<w:p[\s>][\s\S]*?<\/w:p>/g, (block) => {
+      const result = replaceInRuns(block, replace);
+      replaced += result.count;
+      return result.xml;
+    });
+  }
+  if (extra) withExtra = withExtra.replace(body![0], `${extra}${body![0]}`);
+  if (withExtra === xml) return { data: Buffer.from(data), replaced: 0 };
   const out = { ...zip, 'word/document.xml': new TextEncoder().encode(withExtra) };
-  return Buffer.from(zipSync(out));
+  return { data: Buffer.from(zipSync(out)), replaced };
 }
 
 /** Copia un XLSX tal cual (mismo zip, mismos estilos y fórmulas) y agrega filas al final de la primera hoja. */
