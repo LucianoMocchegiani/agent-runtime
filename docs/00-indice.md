@@ -25,6 +25,7 @@ Setup y variables de entorno: [`../README.md`](../README.md). Esta documentació
 | [08-arquitectura.md](./08-arquitectura.md) | Concurrencia, persistencia, despliegue y límites actuales |
 | [10-despliegue-docker-compose.md](./10-despliegue-docker-compose.md) | Despliegue desde la imagen publicada con Docker Compose |
 | [11-mcp-oauth.md](./11-mcp-oauth.md) | OAuth genérico para servidores MCP configurados en Runtime |
+| [12-tareas-programadas.md](./12-tareas-programadas.md) | Especificación de tareas programadas (cron) — futura |
 
 ## Desarrollo
 
