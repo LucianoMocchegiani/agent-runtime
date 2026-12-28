@@ -17,6 +17,8 @@ model Conversation {
   userId     String    @map("user_id")
   title      String?
   agentProfileId String? @map("agent_profile_id")
+  /// 'chat' (hilo normal) o 'scheduled_task' (hilo de una tarea programada).
+  kind       String    @default("chat")
   sortOrder Int @default(0) @map("sort_order")
   archivedAt DateTime? @map("archived_at") @db.Timestamptz
   summary    String?   @db.Text

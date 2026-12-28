@@ -1,0 +1,10 @@
+.tasksPage { display: flex; flex-direction: column; gap: 14px; }
+.tasksHeader { margin-bottom: 4px; }
+.intro { max-width: 70ch; margin: 6px 0 0; color: var(--text-muted); font-size: 13px; }
+.card { display: flex; flex-direction: column; gap: 4px; }
+.card h2 { margin: 0 0 6px; font-size: 16px; }
+.state { color: var(--text-muted); font-size: 13px; }
+.taskHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.meta { margin: 2px 0 0; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.runs { margin: 10px 0 0; padding-left: 18px; color: var(--text-muted); font-size: 12px; }

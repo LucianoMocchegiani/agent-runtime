@@ -8,6 +8,7 @@ import { createMcpConnectionsApi } from './mcp-connections.js';
 import { createPreferencesApi } from './preferences.js';
 import { createImagesApi } from './images.js';
 import { createFilesApi } from './files.js';
+import { createScheduledTasksApi } from './scheduled-tasks.js';
 import { createVoiceApi } from './voice.js';
 import type { ClientConfig } from './types.js';
 
@@ -26,6 +27,9 @@ export type {
   Delegation,
   DelegationEvent,
   DelegationStatus,
+  ScheduledTask,
+  ScheduledTaskInput,
+  ScheduledTaskRun,
   GeneratedImage,
   GeneratedFile,
   Message,
@@ -45,7 +49,7 @@ export type {
  * Las credenciales configuradas se consultan en cada solicitud.
  *
  * @param config URL base y callbacks de credenciales.
- * @returns Operaciones HTTP de conversaciones, mensajes, modelos, voz, preferencias y delegaciones.
+ * @returns Operaciones HTTP de conversaciones, mensajes, modelos, voz, preferencias, delegaciones y tareas programadas.
  */
 export function createClient(config: ClientConfig) {
   const catalog = createCatalogApi(config);
@@ -58,6 +62,7 @@ export function createClient(config: ClientConfig) {
     files: createFilesApi(config),
     ...catalog,
     delegations: createDelegationsApi(config),
+    scheduledTasks: createScheduledTasksApi(config),
     voice: createVoiceApi(config),
     messages: createMessagesApi(config),
     mcpConnections: createMcpConnectionsApi(config),
