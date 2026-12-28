@@ -156,6 +156,17 @@ test('docx conserva espaciado y borde inferior de los estilos, y alineación por
   assert.match(await extractFileText(new Uint8Array(data), mediaType), /Luciano Mocchegiani/);
 });
 
+test('docx con paragraphs vacío usa lines y sin contenido tira error', async () => {
+  const { data, mediaType } = await renderFile({
+    format: 'docx', filename: 'cv', lines: ['Hola'], paragraphs: [],
+  });
+  assert.match(await extractFileText(new Uint8Array(data), mediaType), /Hola/);
+  await assert.rejects(
+    () => renderFile({ format: 'docx', filename: 'cv', lines: [], paragraphs: [] }),
+    /No hay contenido/,
+  );
+});
+
 test('formatDocxStyleList devuelve una línea por estilo legible para el modelo', async () => {
   const { data } = await renderFile({
     format: 'docx', filename: 'cv', lines: [],
@@ -176,6 +187,16 @@ test('docx_styles_list sólo lista los estilos que el documento usa', async () =
   });
   const ids = extractDocxStyleList(new Uint8Array(data)).map(style => style.id);
   assert.deepEqual(ids, ['Seccion'], 'no lista Heading1..6 ni Title de fábrica');
+});
+
+test('docx que sólo usa Normal cae a la lista base y no queda vacío', async () => {
+  const { data } = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    paragraphs: [{ text: 'Texto sin style' }],
+  });
+  const ids = extractDocxStyleList(new Uint8Array(data)).map(style => style.id);
+  assert.ok(ids.length > 0, 'lista no vacía para un docx sin pStyle');
+  assert.ok(ids.includes('Normal') || ids.includes('Heading1'), 'lista estilos base');
 });
 
 test('pdf se genera y extractFileText recupera el texto', async () => {
