@@ -26,7 +26,7 @@ export function buildAgentTools(
     ...buildMemoryTools(context),
     ...buildObjectiveTools(context),
     ...buildImageTools(context),
-    ...buildFileTools(),
+    ...buildFileTools(context),
     ...(context.delegationEnabled ? buildDelegationTools(context) : {}),
   };
 

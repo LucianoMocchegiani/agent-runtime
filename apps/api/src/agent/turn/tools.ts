@@ -20,6 +20,7 @@ export async function prepareAgentTurnTools(params: {
   confirmUserOnlyTools: boolean;
   imageGeneration: boolean;
   imageConfig: AgentToolContext['imageConfig'];
+  files?: AgentToolContext['files'];
   signal?: AbortSignal;
 }): Promise<{ registry: McpRegistry; tools: Record<string, Tool> }> {
   const {
@@ -32,6 +33,7 @@ export async function prepareAgentTurnTools(params: {
     confirmUserOnlyTools,
     imageGeneration,
     imageConfig,
+    files,
     signal,
   } = params;
 
@@ -63,6 +65,7 @@ export async function prepareAgentTurnTools(params: {
       confirmUserOnlyTools,
       imageGeneration,
       imageConfig,
+      files,
     }, registry.userOnlyToolNames());
     return { registry, tools };
   } catch (error) {

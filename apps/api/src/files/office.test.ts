@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractFileText, renderFile, FILE_MEDIA_TYPES } from './office.js';
+import ExcelJS from 'exceljs';
+import { unzipSync } from 'fflate';
+import { extractDocxStyle, extractDocxStyleList, extractFileText, renderFile, sanitizeFileStyle, FILE_MEDIA_TYPES } from './office.js';
 
 test('renderFile genera xlsx y extractFileText recupera el texto', async () => {
   const { data, mediaType, filename } = await renderFile({
@@ -30,7 +32,104 @@ test('renderFile genera docx y extractFileText recupera el texto', async () => {
   assert.match(text, /Segunda línea/);
 });
 
-test('renderFile genera pdf y extractFileText recupera el texto', async () => {
+test('docx conserva el formato de ida y vuelta (títulos, negritas, viñetas)', async () => {
+  const { data, mediaType } = await renderFile({
+    format: 'docx',
+    filename: 'cv',
+    lines: ['# Experiencia', '**Luciano** Mocchegiani', '- Inglés avanzado'],
+  });
+  const text = await extractFileText(new Uint8Array(data), mediaType);
+  assert.match(text, /^# Experiencia/m);
+  assert.match(text, /__Luciano__ Mocchegiani/);
+  assert.match(text, /^- Inglés avanzado/m);
+});
+
+test('docx conserva fuente, tamaño, alineación y página de ida y vuelta', async () => {
+  const style = {
+    font: 'Garamond',
+    fontSizePt: 13,
+    alignment: 'center' as const,
+    page: { width: 11906, height: 16838 },
+    margin: { top: 1133, right: 1133, bottom: 1133, left: 1133 },
+  };
+  const { data, mediaType } = await renderFile({ format: 'docx', filename: 'cv', lines: ['Hola'], style });
+  const back = extractDocxStyle(new Uint8Array(data));
+  assert.equal(back.font, 'Garamond');
+  assert.equal(back.fontSizePt, 13);
+  assert.equal(back.alignment, 'center');
+  assert.deepEqual(back.page, style.page);
+  assert.deepEqual(back.margin, style.margin);
+  // el texto sigue saliendo bien al regenerar con el estilo
+  assert.match(await extractFileText(new Uint8Array(data), mediaType), /Hola/);
+});
+
+test('docx aplica y lee color de texto y de título (modelo puede cambiar uno solo)', async () => {
+  const { data } = await renderFile({
+    format: 'docx', filename: 'cv',
+    lines: ['# Experiencia', 'Texto normal'],
+    style: { color: '333333', headingColor: '1F4E79', headingSizePt: 16 },
+  });
+  const back = extractDocxStyle(new Uint8Array(data));
+  assert.equal(back.color, '333333');
+  assert.equal(back.headingColor, '1F4E79');
+  assert.equal(back.headingSizePt, 16);
+  // el XML del docx lleva el color del run y el del estilo Heading1
+  const zip = unzipSync(new Uint8Array(data), { filter: f => f.name === 'word/document.xml' || f.name === 'word/styles.xml' });
+  assert.ok(Buffer.from(zip['word/document.xml']).toString('utf8').includes('333333'));
+  assert.ok(Buffer.from(zip['word/styles.xml']).toString('utf8').includes('1F4E79'));
+});
+
+test('xlsx pinta la cabecera y un color inválido se descarta', async () => {
+  const { data } = await renderFile({
+    format: 'xlsx', filename: 'caja',
+    lines: ['Concepto,Importe', 'Alquiler,100000'],
+    style: { headerFill: 'D9E1F2', color: 'nope' },
+  });
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(data as unknown as ArrayBuffer);
+  const cell = wb.getWorksheet('Hoja1')!.getCell('A1');
+  assert.equal(cell.fill && (cell.fill as { fgColor?: { argb?: string } }).fgColor?.argb, 'FFD9E1F2');
+  assert.ok((cell.font as { bold?: boolean }).bold);
+  assert.equal(sanitizeFileStyle({ color: 'nope' })?.color, undefined);
+});
+
+test('extractDocxStyle ignora valores fuera de rango y un docx sin estilo no rompe', async () => {
+  const plain = await renderFile({ format: 'docx', filename: 'x', lines: ['a'] });
+  const style = extractDocxStyle(new Uint8Array(plain.data));
+  assert.equal(style.font, undefined);
+  assert.ok(style.page?.width && style.page.width > 0);
+  const cleaned = await renderFile({ format: 'docx', filename: 'y', lines: ['a'], style: { fontSizePt: -5, margin: { top: 1e9 } } });
+  assert.ok((await extractFileText(new Uint8Array(cleaned.data), FILE_MEDIA_TYPES.docx)).includes('a'));
+});
+
+test('docx con paragraphs+runs: color por tramo y estilo por id', async () => {
+  const { data, mediaType } = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    styles: [{ id: 'MiTitulo', name: 'Mi Título', font: 'Georgia', fontSizePt: 18, color: 'AA0000', bold: true }],
+    paragraphs: [
+      { text: 'Experiencia', style: 'MiTitulo' },
+      { runs: [{ text: 'Normal ' }, { text: 'rojo', color: 'FF0000' }, { text: ' y ', italic: true }] },
+    ],
+  });
+  const text = await extractFileText(new Uint8Array(data), mediaType);
+  assert.match(text, /Experiencia/);
+  assert.match(text, /Normal rojo\*? y/);
+  const zip = unzipSync(new Uint8Array(data), { filter: f => f.name === 'word/document.xml' || f.name === 'word/styles.xml' });
+  const document = Buffer.from(zip['word/document.xml']).toString('utf8');
+  const styles = Buffer.from(zip['word/styles.xml']).toString('utf8');
+  assert.ok(document.includes('FF0000'), 'color del run');
+  assert.ok(document.includes('MiTitulo'), 'style por id en el párrafo');
+  assert.ok(styles.includes('Georgia') && styles.includes('AA0000'), 'estilo definido por el modelo');
+  const list = extractDocxStyleList(new Uint8Array(data));
+  const mine = list.find(style => style.id === 'MiTitulo');
+  assert.ok(mine, 'docx_styles_list ve el estilo nuevo');
+  assert.equal(mine?.font, 'Georgia');
+  assert.equal(mine?.fontSizePt, 18);
+  assert.equal(mine?.color, 'AA0000');
+  assert.equal(mine?.bold, true);
+});
+
+test('xlsx pinta la cabecera y un color inválido se descarta', async () => {
   const { data, mediaType, filename } = await renderFile({
     format: 'pdf',
     filename: 'informe',
