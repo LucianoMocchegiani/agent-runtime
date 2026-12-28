@@ -7,7 +7,7 @@ import { applyAutomaticTitle } from '../../conversations/persistence.js';
 import { getContext, saveMessage, saveSummary } from '../../messages/persistence.js';
 import { getConversationObjective } from '../../conversation-objectives/persistence.js';
 import { searchPreferences } from '../../preferences/persistence.js';
-import { prepareTurnContext, type IncomingImage } from './context.js';
+import { prepareTurnContext, type IncomingFile, type IncomingImage } from './context.js';
 import type { Principal } from '../../auth/contracts.js';
 import { delegationEncryptionEnabled } from '../../delegations/payload.js';
 import { prepareAgentTurnTools } from './tools.js';
@@ -28,7 +28,7 @@ export async function streamAgentTurn(
   mcpTokens?: Record<string, string>,
   images: IncomingImage[] = [],
   agentProfile?: Pick<AgentProfile, 'id' | 'name' | 'model' | 'config'>,
-  options: { userMessageAlreadySaved?: boolean; isDelegation?: boolean; turnId?: string } = {},
+  options: { userMessageAlreadySaved?: boolean; isDelegation?: boolean; turnId?: string; files?: IncomingFile[] } = {},
 ): Promise<Response> {
   const failMessage = 'El asistente no está disponible.';
   // El turno conserva una configuración coherente incluso si otra versión se publica mientras corre.
@@ -96,6 +96,7 @@ export async function streamAgentTurn(
       systemPrompt: turnSystemPrompt,
       tools,
       images,
+      files: options.files ?? [],
     });
     abortSignal?.throwIfAborted();
 

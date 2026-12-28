@@ -30,7 +30,9 @@ export default function useChatTurn({
   setEditingMessage,
   inputBeforeEditRef,
   images,
+  files,
   clearImages,
+  clearFiles,
   pendingImageReads,
   rememberLocalImagePreview,
 }) {
@@ -76,11 +78,12 @@ export default function useChatTurn({
         httpStatus: typeof error?.status === 'number' ? error.status : undefined,
       }));
     };
-    const imageNote = selectedImages.length === 1
-      ? '[Imagen adjunta; no almacenada]'
-      : `[${selectedImages.length} imágenes adjuntas; no almacenadas]`;
-    const persistedContent = selectedImages.length
-      ? `${text}${text ? '\n\n' : ''}${imageNote}`
+    const notes = [];
+    if (selectedImages.length === 1) notes.push('[Imagen adjunta; no almacenada]');
+    else if (selectedImages.length > 1) notes.push(`[${selectedImages.length} imágenes adjuntas; no almacenadas]`);
+    if (selectedFiles.length) notes.push('[Archivo adjunto; no almacenado]');
+    const persistedContent = notes.length
+      ? `${text}${text ? '\n\n' : ''}${notes.join('\n')}`
       : text;
     setInput('');
     if (editTarget) {
@@ -88,6 +91,7 @@ export default function useChatTurn({
       inputBeforeEditRef.current = '';
     }
     clearImages();
+    clearFiles?.();
     setIsLoading(true);
     setActivity('thinking');
     setError(null);
@@ -183,6 +187,7 @@ export default function useChatTurn({
         : await client.messages.send(conversationId, text, handlers, controller.signal, {
           turnId,
           images: selectedImages.map(image => image.dataUrl),
+          ...(selectedFiles.length ? { files: selectedFiles.map(file => ({ dataUrl: file.dataUrl, mediaType: file.mediaType, name: file.name })) } : {}),
         });
       if (result === 'ok' && !streamFailure) {
         void loadMessages({ preserveHistory: true });

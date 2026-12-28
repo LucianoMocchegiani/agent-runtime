@@ -124,6 +124,8 @@ export type SendOptions = {
   images?: string[];
   /** Compatibilidad con clientes antiguos que envían una sola imagen. */
   image?: string | null;
+  /** Archivos adjuntos (xlsx/docx/pdf) como `{ dataUrl, mediaType, name }`; no se persisten. */
+  files?: Array<{ dataUrl: string; mediaType: string; name: string }>;
 };
 
 /** Callbacks invocados al consumir eventos de texto, herramientas, error y fin. */

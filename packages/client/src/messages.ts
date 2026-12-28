@@ -95,6 +95,7 @@ export function createMessagesApi(config: ClientConfig) {
         text,
         ...(options.images?.length ? { images: options.images } : {}),
         ...(!options.images?.length && options.image ? { image: options.image } : {}),
+        ...(options.files?.length ? { files: options.files } : {}),
       },
       handlers,
       signal,

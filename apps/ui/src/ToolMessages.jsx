@@ -84,6 +84,8 @@ export function ToolMessage({ message, onOpenConversation, onUseImage }) {
 
   const images = collectToolImages(message.toolResult);
 
+  const files = collectToolFiles(message.toolResult);
+
   const outputLines = output ? output.split('\n').length : 0;
 
   return (
@@ -108,13 +110,15 @@ export function ToolMessage({ message, onOpenConversation, onUseImage }) {
 
         ? <div className={[ChatStyles.toolResult, ChatStyles.toolPending].join(' ')}>Esperando respuesta…</div>
 
-        : (output || images.length) && (
+        : (output || images.length || files.length) && (
 
           <details className={ChatStyles.toolOutputDetails}>
 
-            <summary>Resultado · {images.length ? `${images.length} ${images.length === 1 ? 'imagen' : 'imágenes'}` : `${outputLines} ${outputLines === 1 ? 'línea' : 'líneas'}`}</summary>
+            <summary>Resultado · {images.length ? `${images.length} ${images.length === 1 ? 'imagen' : 'imágenes'}` : files.length ? `${files.length} ${files.length === 1 ? 'archivo' : 'archivos'}` : `${outputLines} ${outputLines === 1 ? 'línea' : 'líneas'}`}</summary>
 
             {images.map((image, index) => <ToolImage src={image} alt={`Imagen ${index + 1} del resultado`} index={index} onUseImage={onUseImage} key={`${message.id}-image-${index}`} />)}
+
+            {files.map((file, index) => <ToolFile file={file} key={`${message.id}-file-${index}`} />)}
 
             {output && <pre className={ChatStyles.toolResult}>{truncate(output, 12000)}</pre>}
 
@@ -412,6 +416,33 @@ function collectToolImages(value) {
 
 }
 
+export function collectToolFiles(value) {
+
+  if (!value || typeof value !== 'object') return [];
+
+  const blocks = Array.isArray(value.content) ? value.content : Array.isArray(value.value) ? value.value : [];
+
+  return blocks
+
+    .filter(block => block?.type === 'file' && typeof block.data === 'string' && block.mimeType)
+
+    .map(block => ({
+      name: typeof block.filename === 'string' && block.filename ? block.filename : 'archivo',
+      dataUrl: `data:${block.mimeType};base64,${block.data}`,
+    }));
+
+}
+
+export function ToolFile({ file }) {
+
+  return (
+
+    <a className={ChatStyles.toolImageDownload} href={file.dataUrl} download={file.name}>Descargar {file.name}</a>
+
+  );
+
+}
+
 
 
 function formatToolOutput(value, toolName, depth = 0) {
@@ -471,6 +502,8 @@ function formatToolOutput(value, toolName, depth = 0) {
     if (texts.length) return texts.join('\n');
 
     if (collectToolImages(value).length) return '';
+
+    if (collectToolFiles(value).length) return '';
 
   }
 

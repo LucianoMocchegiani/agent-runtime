@@ -4,6 +4,7 @@ import {
   MESSAGE_LIST_DEFAULT_LIMIT,
   MESSAGE_LIST_MAX_LIMIT,
   MESSAGE_ROLE,
+  UNSAVED_FILE_NOTE,
   UNSAVED_IMAGE_NOTE,
   UNSAVED_IMAGES_NOTE_SUFFIX,
 } from './constants.js';
@@ -191,7 +192,8 @@ export async function editMessageAndTruncate(
     });
     if (!message || message.role !== MESSAGE_ROLE.USER) throw new MessageNotEditableError();
     if (message.content.includes(UNSAVED_IMAGE_NOTE)
-      || message.content.includes(UNSAVED_IMAGES_NOTE_SUFFIX)) {
+      || message.content.includes(UNSAVED_IMAGES_NOTE_SUFFIX)
+      || message.content.includes(UNSAVED_FILE_NOTE)) {
       throw new MessageContainsUnstoredAttachmentError();
     }
 

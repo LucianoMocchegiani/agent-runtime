@@ -5,14 +5,19 @@ import {
   MESSAGE_EDIT_BODY_MAX_BYTES,
   MESSAGE_EDIT_MAX_LATER_MESSAGES,
   MESSAGE_IMAGE_MAX_BYTES,
+  MESSAGE_FILE_MAX_BYTES,
   MESSAGE_LIST_DEFAULT_LIMIT,
   MESSAGE_LIST_MAX_LIMIT,
+  MESSAGE_MAX_FILES,
   MESSAGE_MAX_IMAGES,
   MESSAGE_TEXT_MAX_LENGTH,
   SUPPORTED_MESSAGE_IMAGE_TYPES,
+  UNSAVED_FILE_NOTE,
   UNSAVED_IMAGE_NOTE,
   UNSAVED_IMAGES_NOTE_SUFFIX,
 } from './constants.js';
+import { SUPPORTED_FILE_TYPES } from '../files/office.js';
+import type { IncomingFile } from '../agent/turn/context.js';
 import { HTTPException } from 'hono/http-exception';
 import { streamAgentTurn } from '../agent/turn/run.js';
 import { assertAiQuotaAvailable } from '../ai-usage/quota.js';
@@ -81,6 +86,42 @@ function parseImage(raw: unknown): IncomingImage {
     throw new HTTPException(413, { message: 'La imagen supera el límite de 5 MB o no es válida.' });
   }
   return { data: new Uint8Array(buffer), mediaType };
+}
+
+function parseFile(raw: unknown): IncomingFile {
+  if (typeof raw !== 'object' || raw === null) {
+    throw new HTTPException(400, { message: 'Cada archivo debe ser un objeto con dataUrl, mediaType y name.' });
+  }
+  const { dataUrl, mediaType, name } = raw as { dataUrl?: unknown; mediaType?: unknown; name?: unknown };
+  if (typeof dataUrl !== 'string' || typeof mediaType !== 'string' || typeof name !== 'string') {
+    throw new HTTPException(400, { message: 'Cada archivo debe incluir dataUrl, mediaType y name.' });
+  }
+  const match = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/]*={0,2})$/i.exec(dataUrl);
+  if (!match) {
+    throw new HTTPException(400, { message: 'Formato de archivo inválido.' });
+  }
+  const mime = match[1].toLowerCase();
+  const encoded = match[2];
+  if (!SUPPORTED_FILE_TYPES.has(mime) || mime !== mediaType.toLowerCase() || !encoded || encoded.length % 4 !== 0) {
+    throw new HTTPException(400, { message: 'Archivo inválido o vacío. Usá XLSX, DOCX o PDF.' });
+  }
+  const buffer = Buffer.from(encoded, 'base64');
+  if (buffer.toString('base64') !== encoded || buffer.byteLength > MESSAGE_FILE_MAX_BYTES) {
+    throw new HTTPException(413, { message: 'El archivo supera el límite de 10 MB o no es válido.' });
+  }
+  return { data: new Uint8Array(buffer), mediaType: mime, name: name.slice(0, 200) };
+}
+
+function readFiles(body: unknown): IncomingFile[] {
+  const record = bodyRecord(body);
+  if (record.files === undefined) return [];
+  if (!Array.isArray(record.files)) {
+    throw new HTTPException(400, { message: 'files must be an array' });
+  }
+  if (record.files.length > MESSAGE_MAX_FILES) {
+    throw new HTTPException(400, { message: `Podés adjuntar hasta ${MESSAGE_MAX_FILES} archivos por mensaje.` });
+  }
+  return record.files.map(parseFile);
 }
 
 function readImages(body: unknown): IncomingImage[] {
@@ -274,15 +315,20 @@ messageRoutes.post('/', async (c) => {
   const body = await readJsonBody(c.req.raw, MESSAGE_BODY_MAX_BYTES);
   const text = readText(body);
   const images = readImages(body);
-  if (!text && images.length === 0) {
-    throw new HTTPException(400, { message: 'Escribí un mensaje o adjuntá una imagen.' });
+  const files = readFiles(body);
+  if (!text && images.length === 0 && files.length === 0) {
+    throw new HTTPException(400, { message: 'Escribí un mensaje o adjuntá una imagen o un archivo.' });
   }
-  // Solo guardamos el texto y una nota; los bytes de las imágenes viven durante este turno.
-  const imageNote = images.length === 1
-    ? UNSAVED_IMAGE_NOTE
-    : `[${images.length} ${UNSAVED_IMAGES_NOTE_SUFFIX}`;
-  const messageText = images.length
-    ? `${text}${text ? '\n\n' : ''}${imageNote}`
+  // Solo guardamos el texto y una nota; los bytes de los adjuntos viven durante este turno.
+  const notes = [];
+  if (images.length) {
+    notes.push(images.length === 1
+      ? UNSAVED_IMAGE_NOTE
+      : `[${images.length} ${UNSAVED_IMAGES_NOTE_SUFFIX}`);
+  }
+  if (files.length) notes.push(UNSAVED_FILE_NOTE);
+  const messageText = notes.length
+    ? `${text}${text ? '\n\n' : ''}${notes.join('\n')}`
     : text;
   if (typeof body === 'object' && body !== null && 'model' in body) {
     throw new HTTPException(400, { message: 'El modelo se define en el perfil asignado a la conversación.' });
@@ -324,7 +370,7 @@ messageRoutes.post('/', async (c) => {
       c.get('mcpAuth') ?? undefined,
       images,
       profile,
-      { turnId },
+      { turnId, files },
     );
     return await releaseTurnWhenResponseEnds(response, turnLease.release);
   } catch (error) {

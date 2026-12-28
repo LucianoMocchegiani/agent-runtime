@@ -3,15 +3,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export const MAX_IMAGES = 10;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const SUPPORTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+export const MAX_FILES = 5;
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const SUPPORTED_FILE_TYPES = [
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/pdf',
+];
 
 export default function useChatAttachments({ setError }) {
   const [images, setImages] = useState([]);
+  const [files, setFiles] = useState([]);
   const [pendingImageReads, setPendingImageReads] = useState(0);
   const [isAttachMenuOpen, setIsAttachMenuOpen] = useState(false);
   const imagesRef = useRef([]);
+  const filesRef = useRef([]);
   const imageReadQueueRef = useRef(Promise.resolve());
   const imagePreviewsRef = useRef([]);
   const imageFileInputRef = useRef(null);
+  const fileFileInputRef = useRef(null);
   const attachmentMenuRef = useRef(null);
 
   useEffect(() => {
@@ -99,6 +109,59 @@ export default function useChatAttachments({ setError }) {
     if (files.length) handleImageFiles(files);
   }, [handleImageFiles]);
 
+  const replaceFiles = useCallback((nextFiles) => {
+    const next = typeof nextFiles === 'function' ? nextFiles(filesRef.current) : nextFiles;
+    filesRef.current = next;
+    setFiles(next);
+  }, []);
+
+  const handleFileAttachments = useCallback((selected) => {
+    if (!selected?.length) return;
+    setError(null);
+    const accepted = [];
+    for (const file of selected) {
+      if (!SUPPORTED_FILE_TYPES.includes(file.type)) {
+        setError('Formato no compatible. Adjuntá archivos XLSX, DOCX o PDF.');
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        setError(`El archivo ${file.name || ''} supera el límite de 10 MB.`.trim());
+        continue;
+      }
+      accepted.push(file);
+    }
+    if (!accepted.length) return;
+    setPendingImageReads(count => count + 1);
+    const task = imageReadQueueRef.current.then(async () => {
+      const remaining = Math.max(0, MAX_FILES - filesRef.current.length);
+      if (remaining === 0) {
+        setError(`Podés adjuntar hasta ${MAX_FILES} archivos por mensaje.`);
+        return;
+      }
+      const chosen = accepted.slice(0, remaining);
+      const loaded = await Promise.all(chosen.map(async file => ({
+        dataUrl: await fileAsDataUrl(file),
+        mediaType: file.type,
+        name: file.name || 'archivo',
+      })));
+      replaceFiles(current => [...current, ...loaded]);
+    }).catch(() => {
+      setError('No se pudo leer un archivo. Probá con otro.');
+    });
+    imageReadQueueRef.current = task;
+    void task.finally(() => setPendingImageReads(count => Math.max(0, count - 1)));
+  }, [replaceFiles, setError]);
+
+  const handleFilePickerSelection = useCallback((event) => {
+    const selected = [...(event.target.files ?? [])];
+    event.target.value = '';
+    setIsAttachMenuOpen(false);
+    if (selected.length) handleFileAttachments(selected);
+  }, [handleFileAttachments]);
+
+  const clearFiles = useCallback(() => replaceFiles([]), [replaceFiles]);
+  const removeFile = useCallback(index => replaceFiles(current => current.filter((_, fileIndex) => fileIndex !== index)), [replaceFiles]);
+
   const addLocalImagePreviews = useCallback((items) => {
     const previews = [...imagePreviewsRef.current];
     return items.map(message => {
@@ -132,6 +195,7 @@ export default function useChatAttachments({ setError }) {
 
   return {
     images,
+    files,
     pendingImageReads,
     isAttachMenuOpen,
     setIsAttachMenuOpen,
@@ -140,6 +204,10 @@ export default function useChatAttachments({ setError }) {
     removeImage,
     handlePaste,
     handleFileSelection,
+    handleFilePickerSelection,
+    clearFiles,
+    removeFile,
+    fileFileInputRef,
     addLocalImagePreviews,
     rememberLocalImagePreview,
     imageFileInputRef,

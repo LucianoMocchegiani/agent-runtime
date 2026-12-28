@@ -30,17 +30,22 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
   } = useConversationSettings({ conversationId, onConversationUpdated, onError: setError });
   const {
     images,
+    files,
     pendingImageReads,
     isAttachMenuOpen,
     setIsAttachMenuOpen,
     clearImages,
+    clearFiles,
     addImageDataUrl,
     removeImage,
+    removeFile,
     handlePaste,
     handleFileSelection,
+    handleFilePickerSelection,
     addLocalImagePreviews,
     rememberLocalImagePreview,
     imageFileInputRef,
+    fileFileInputRef,
     attachmentMenuRef,
   } = useChatAttachments({ setError });
   const {
@@ -96,7 +101,9 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
     setEditingMessage,
     inputBeforeEditRef,
     images,
+    files,
     clearImages,
+    clearFiles,
     pendingImageReads,
     rememberLocalImagePreview,
   });
@@ -109,7 +116,7 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
 
   function canStartEditingMessage(message) {
     return !isLoading && !handsFreeMode && pendingImageReads === 0
-      && images.length === 0 && !message.pending && message.role === 'user';
+      && images.length === 0 && files.length === 0 && !message.pending && message.role === 'user';
   }
 
   useEffect(() => {
@@ -170,9 +177,13 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
         cancelEditingMessage={cancelEditingMessage}
         isLoading={isLoading}
         images={images}
+        files={files}
         removeImage={removeImage}
+        removeFile={removeFile}
         imageFileInputRef={imageFileInputRef}
+        fileFileInputRef={fileFileInputRef}
         handleFileSelection={handleFileSelection}
+        handleFilePickerSelection={handleFilePickerSelection}
         voiceAvailable={voiceAvailable}
         handsFreeMode={handsFreeMode}
         toggleHandsFree={toggleHandsFree}

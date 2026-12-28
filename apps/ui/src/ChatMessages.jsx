@@ -6,7 +6,8 @@ import { collectToolMessages, ToolImage, ToolMessage, ToolStack } from './ToolMe
 
 function hasUnstoredImage(message) {
   return message.content.includes('[Imagen adjunta; no almacenada]')
-    || message.content.includes('imágenes adjuntas; no almacenadas]');
+    || message.content.includes('imágenes adjuntas; no almacenadas]')
+    || message.content.includes('[Archivo adjunto; no almacenado]');
 }
 
 export function ThinkingIndicator() {
