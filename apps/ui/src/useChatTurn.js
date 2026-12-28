@@ -47,7 +47,8 @@ export default function useChatTurn({
     const text = typeof submittedText === 'string' ? submittedText.trim() : input.trim();
     const editTarget = editingMessage;
     const selectedImages = editTarget ? [] : images;
-    if ((!text && selectedImages.length === 0) || isLoading || pendingImageReads > 0 || DELEGATION_ACTIVE_STATUSES.has(delegationStatus)) return;
+    const selectedFiles = editTarget ? [] : files;
+    if ((!text && selectedImages.length === 0 && selectedFiles.length === 0) || isLoading || pendingImageReads > 0 || DELEGATION_ACTIVE_STATUSES.has(delegationStatus)) return;
     if (editTarget) {
       const laterCount = messages.filter(message => !message.pending && isMessageAfter(message, editTarget)).length;
       const warning = `Al editar este mensaje se eliminarán ${laterCount} mensaje${laterCount === 1 ? '' : 's'} posterior${laterCount === 1 ? '' : 'es'} y se generará una respuesta nueva. No se puede deshacer. Los efectos externos de herramientas (por ejemplo, cambios en otros sistemas) no se revierten. ¿Querés continuar?`;
