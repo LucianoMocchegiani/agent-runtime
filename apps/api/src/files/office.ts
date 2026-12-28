@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import mammoth from 'mammoth';
 import { PDFParse } from 'pdf-parse';
 import PDFDocument from 'pdfkit';
-import { unzipSync } from 'fflate';
+import { unzipSync, zipSync } from 'fflate';
 import { AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
 
 /** Formatos de archivo que el agente puede generar y el usuario adjuntar. */
@@ -159,7 +159,7 @@ export function sanitizeDocxStyles(styles?: DocxStyleDef[]): DocxStyleDef[] | un
   return out.length > 0 ? out : undefined;
 }
 
-function normalizeFilename(filename: string, format: FileFormat): string {
+export function normalizeFilename(filename: string, format: FileFormat): string {
   const base = (filename || '').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, '_').trim() || 'archivo';
   return base.toLowerCase().endsWith(`.${format}`) ? base : `${base}.${format}`;
 }
@@ -348,6 +348,29 @@ function renderPdf(content: FileContent): Promise<Buffer> {
   });
 }
 
+/**
+ * Copia un DOCX tal cual (mismo document.xml, mismas tablas, estilos y runs) y
+ * agrega los párrafos de `append` al final. Reemplaza regenerar el documento a mano.
+ */
+export function copyDocx(data: Uint8Array, append: string[] = []): Buffer {
+  const zip = unzipSync(data);
+  const docXml = zip['word/document.xml'];
+  if (!docXml) throw new Error('El archivo adjunto no es un DOCX válido: falta word/document.xml.');
+  const xml = Buffer.from(docXml).toString('utf8');
+  const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const extra = append
+    .filter(line => line !== '')
+    .map(text => `<w:p><w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`)
+    .join('');
+  if (!extra) return Buffer.from(data);
+  // Los párrafos nuevos van antes de sectPr, que cierra el body.
+  const body = /(<w:sectPr[\s\S]*?<\/w:sectPr>)?<\/w:body>/.exec(xml);
+  if (!body) throw new Error('El DOCX no tiene w:body: no se puede agregar contenido.');
+  const withExtra = xml.replace(body[0], `${extra}${body[0]}`);
+  const out = { ...zip, 'word/document.xml': new TextEncoder().encode(withExtra) };
+  return Buffer.from(zipSync(out));
+}
+
 /** Lee el estilo de un DOCX para poder reconstruirlo con el mismo aspecto. */
 export function extractDocxStyle(data: Uint8Array): FileStyle {
   const zip = unzipSync(data, { filter: (file) => file.name === 'word/document.xml' || file.name === 'word/styles.xml' });
@@ -362,8 +385,12 @@ export function extractDocxStyle(data: Uint8Array): FileStyle {
   };
   const sz = Number(attr(fromStyles, 'w:sz', 'w:val'));
   const color = attr(fromStyles, 'w:color', 'w:val');
-  // El Heading 1 del styles.xml: color y tamaño propios del documento.
-  const heading1 = /<w:style[^>]*w:styleId="Heading1"[^>]*>[\s\S]*?<\/w:style>/.exec(styles)?.[0] ?? '';
+  // Color y tamaño del estilo de título que el documento realmente usa (en Word en español es Ttulo1, no Heading1).
+  const usedStyleIds = [...new Set([...doc.matchAll(/<w:pStyle w:val="([^"]*)"/g)].map(match => match[1]))];
+  const styleBlock = (id: string) =>
+    new RegExp(`<w:style[^>]*w:styleId="${id}"[^>]*>[\\s\\S]*?<\\/w:style>`).exec(styles)?.[0] ?? '';
+  const heading1 = usedStyleIds.map(styleBlock).find(block => /<w:color\b/.test(block))
+    ?? styleBlock('Heading1');
   const headingColor = attr(heading1, 'w:color', 'w:val');
   const headingSz = Number(attr(heading1, 'w:sz', 'w:val'));
   // Espaciado por defecto de los párrafos: vive en w:pPrDefault del styles.xml.
