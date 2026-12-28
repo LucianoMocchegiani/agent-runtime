@@ -408,8 +408,11 @@ export function extractDocxStyle(data: Uint8Array): FileStyle {
  * para que cada uno salga con los valores efectivos. Sin `name` propio se usa el id.
  */
 export function extractDocxStyleList(data: Uint8Array): DocxStyleInfo[] {
-  const zip = unzipSync(data, { filter: (file) => file.name === 'word/styles.xml' });
+  const zip = unzipSync(data, { filter: (file) => file.name === 'word/styles.xml' || file.name === 'word/document.xml' });
   const styles = zip['word/styles.xml'] ? Buffer.from(zip['word/styles.xml']).toString('utf8') : '';
+  const doc = zip['word/document.xml'] ? Buffer.from(zip['word/document.xml']).toString('utf8') : '';
+  // Sólo los estilos que el documento usa (pStyle): el resto es el catálogo de fábrica y confunde al modelo.
+  const used = new Set([...doc.matchAll(/<w:pStyle w:val="([^"]*)"/g)].map(match => match[1]));
   const attr = (xml: string, tag: string, name: string): string | undefined =>
     new RegExp(`<${tag}[^>]*\\s${name}="([^"]*)"`).exec(xml)?.[1];
   const raw: Array<DocxStyleInfo & { basedOn?: string }> = [];
@@ -464,8 +467,10 @@ export function extractDocxStyleList(data: Uint8Array): DocxStyleInfo[] {
     return out;
   });
   return resolved.filter(style =>
+    // Si el documento declara pStyle, sólo esos estilos importan: listar el catálogo entero de Word confunde al modelo.
+    (used.size === 0 || used.has(style.id))
     // Deja fuera los estilos de fábrica que ningún archivo real usa (índices, notas).
-    !/^(?:TOC\d+|FootnoteText|EndnoteText|Strong)$/.test(style.id)
+    && !/^(?:TOC\d+|FootnoteText|EndnoteText|Strong)$/.test(style.id)
     && (style.font || style.fontSizePt || style.color || style.bold || style.italic || style.alignment
     || style.spacingBeforePt || style.spacingAfterPt || style.borderBottom));
 }
