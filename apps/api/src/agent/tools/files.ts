@@ -2,8 +2,10 @@ import { jsonSchema, tool, type Tool } from 'ai';
 import {
   FILE_FORMATS,
   FILE_MEDIA_TYPES,
+  copyDocx,
   extractDocxStyleList,
   formatDocxStyleList,
+  normalizeFilename,
   renderFile,
   type DocxParagraph,
   type DocxStyleDef,
@@ -33,6 +35,43 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
   const docxNames = docxFiles.map(file => file.name);
 
   return {
+    docx_copy: tool({
+      description:
+        'Copia un DOCX adjunto TAL CUAL (mismo texto, estilos, negritas, viñetas, tamaños y márgenes) y le agrega párrafos al final. Usala cuando el usuario pida "hacé una copia de este documento" o "una copia con un cambio al final": es exacta. Si hay más de un DOCX adjunto, pasá `file`. Si el cambio es en el medio (no al final), usá file_create con paragraphs.',
+      inputSchema: jsonSchema<{ file?: string; filename?: string; append?: string[] }>({
+        type: 'object',
+        properties: {
+          file: { type: 'string', description: 'Nombre del DOCX adjunto a copiar. Obligatorio si hay más de uno.' },
+          filename: { type: 'string', description: 'Nombre del archivo resultante, sin extensión.' },
+          append: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Párrafos de texto plano a agregar AL FINAL del documento (p. ej. "Texto que veo en tu adjunto"). Se insertan tal cual, sin formato.',
+          },
+        },
+        additionalProperties: false,
+      }),
+      execute: async ({ file, filename, append }) => {
+        const target = file ? docxFiles.find(f => f.name === file) : docxFiles[0];
+        if (!target) {
+          const names = docxNames.join(', ') || '(ninguno)';
+          return { content: [{ type: 'text' as const, text: `No hay un DOCX adjunto con ese nombre. Disponibles: ${names}.` }] };
+        }
+        const data = copyDocx(target.data, append ?? []);
+        const name = normalizeFilename(filename || `${target.name.replace(/\.docx$/i, '')}_copia`, 'docx');
+        return {
+          content: [{ type: 'file' as const, data: data.toString('base64'), mediaType: FILE_MEDIA_TYPES.docx, filename: name }],
+        };
+      },
+      toModelOutput: ({ output }) => {
+        const file = (output as { content?: Array<{ filename?: string; mediaType?: string }> }).content?.[0];
+        return {
+          type: 'text' as const,
+          value: `Copia generada y disponible para descargar: ${file?.filename ?? 'archivo'} (el original quedó intacto). Ya está listo: no vuelvas a llamar docx_copy ni file_create para el mismo archivo.`,
+        };
+      },
+    }),
+
     docx_styles_list: tool({
       description:
         'Lista los estilos de párrafo de un DOCX adjunto (id, nombre y fuente, tamaño, color, negrita, alineación, espaciado, borde). Una línea por estilo. Usala para ver qué ids podés aplicar en paragraphs[].style o pisar en styles[]. Ya tenés esta lista resumida en el mensaje del adjunto; no hace falta llamarla si no cambió nada.',
@@ -63,7 +102,8 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
 
     file_create: tool({
       description:
-        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Llamala UNA vez por archivo: devuelve el archivo completo; si ya te devolvió un archivo en este turno no la repitas, avisá al usuario que está listo. Si el usuario pide devolver un archivo adjunto con un cambio, copiá su texto tal cual (no lo reescribas ni corrijas) y aplicá sólo el cambio pedido. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas). En DOCX usá `paragraphs` (no `lines`) cuando necesites formato: `runs` con negrita/itálica/color/fuente/tamaño, `alignment` por párrafo y `style` por id (p. ej. "Heading1" o un id de la lista de estilos del adjunto; no inventes ids que no estén en esa lista). Con `styles` definís o pisás estilos de párrafo por id (fuente, color, negrita, espaciado, borde inferior).',
+        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Si pide copiar o duplicar un DOCX adjunto (con o sin un agregado al final), usá docx_copy en vez de file_create. ' +
+        'Llamala UNA vez por archivo: devuelve el archivo completo; si ya te devolvió un archivo en este turno no la repitas, avisá al usuario que está listo. Si el usuario pide devolver un archivo adjunto con un cambio, copiá su texto tal cual (no lo reescribas ni corrijas) y aplicá sólo el cambio pedido. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas). En DOCX usá `paragraphs` (no `lines`) cuando necesites formato: `runs` con negrita/itálica/color/fuente/tamaño, `alignment` por párrafo y `style` por id (p. ej. "Heading1" o un id de la lista de estilos del adjunto; no inventes ids que no estén en esa lista). Con `styles` definís o pisás estilos de párrafo por id (fuente, color, negrita, espaciado, borde inferior).',
       inputSchema: jsonSchema<{
         format: FileFormat;
         filename: string;

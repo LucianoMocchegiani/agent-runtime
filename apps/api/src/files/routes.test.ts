@@ -58,7 +58,7 @@ test('lists only file blocks with mediaType, scoped to the principal', async () 
   assert.equal(body.hasMore, false);
   assert.deepEqual(lastWhere, {
     role: 'tool',
-    toolName: 'file_create',
+    toolName: { in: ['file_create', 'docx_copy'] },
     conversation: { userId: 'user-1' },
   });
 });

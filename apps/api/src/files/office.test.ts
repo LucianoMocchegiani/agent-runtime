@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import ExcelJS from 'exceljs';
 import { unzipSync } from 'fflate';
-import { extractDocxStyle, extractDocxStyleList, extractFileText, formatDocxStyleList, renderFile, sanitizeFileStyle, FILE_MEDIA_TYPES } from './office.js';
+import { copyDocx, extractDocxStyle, extractDocxStyleList, extractFileText, formatDocxStyleList, renderFile, sanitizeFileStyle, FILE_MEDIA_TYPES } from './office.js';
 
 test('renderFile genera xlsx y extractFileText recupera el texto', async () => {
   const { data, mediaType, filename } = await renderFile({
@@ -210,6 +210,45 @@ test('pdf se genera y extractFileText recupera el texto', async () => {
   assert.equal(mediaType, FILE_MEDIA_TYPES.pdf);
   const text = await extractFileText(new Uint8Array(data), mediaType);
   assert.match(text, /Resumen de caja/);
+});
+
+test('copyDocx conserva el documento original y agrega párrafos al final', async () => {
+  const original = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    styles: [{ id: 'Seccion', bold: true, borderBottom: true }],
+    paragraphs: [{ text: 'PERFIL PROFESIONAL', style: 'Seccion' }, { text: 'Texto del CV' }],
+  });
+  const copy = copyDocx(new Uint8Array(original.data), ['Línea agregada al final']);
+  const text = await extractFileText(new Uint8Array(copy), FILE_MEDIA_TYPES.docx);
+  // el contenido original queda intacto y el agregado va al final
+  assert.match(text, /PERFIL PROFESIONAL/);
+  assert.match(text, /Texto del CV/);
+  assert.ok(text.lastIndexOf('Línea agregada al final') > text.lastIndexOf('Texto del CV'));
+  // sin agregado la copia es el mismo archivo
+  assert.deepEqual(copyDocx(new Uint8Array(original.data)), Buffer.from(original.data));
+  // los párrafos nuevos van antes de sectPr, no lo pisan
+  const zip = unzipSync(new Uint8Array(copy), { filter: f => f.name === 'word/document.xml' || f.name === 'word/styles.xml' });
+  const docXml = Buffer.from(zip['word/document.xml']).toString('utf8');
+  assert.match(docXml, /Línea agregada al final<\/w:t><\/w:r><\/w:p><w:sectPr/);
+  assert.ok(Buffer.from(zip['word/styles.xml']).toString('utf8').includes('Seccion'), 'el estilo del original sigue');
+  // los < > & se escapan en el XML y mammoth los devuelve escapados en el markdown
+  const withSymbols = copyDocx(new Uint8Array(original.data), ['a < b & c']);
+  assert.match(await extractFileText(new Uint8Array(withSymbols), FILE_MEDIA_TYPES.docx), /a \\< b \\& c/);
+  assert.throws(() => copyDocx(Buffer.from('no es un docx')));
+});
+
+test('extractDocxStyle toma color y tamaño del estilo de título que el documento usa, no del Heading1 de fábrica', async () => {
+  const { data } = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    styles: [{ id: 'Ttulo1', name: 'heading 1', color: '365F91', fontSizePt: 14, bold: true }],
+    paragraphs: [{ text: 'PERFIL PROFESIONAL', style: 'Ttulo1' }],
+  });
+  const style = extractDocxStyle(new Uint8Array(data));
+  assert.equal(style.headingColor, '365F91', 'no el azul 2E74B5 de Heading1');
+  assert.equal(style.headingSizePt, 14, 'no el 16pt de Heading1');
+  // sin estilos usados con color, cae al Heading1 de docx
+  const plain = await renderFile({ format: 'docx', filename: 'x', lines: ['a'] });
+  assert.equal(extractDocxStyle(new Uint8Array(plain.data)).headingColor, '2E74B5');
 });
 
 test('normaliza el nombre y agrega la extensión si falta', async () => {

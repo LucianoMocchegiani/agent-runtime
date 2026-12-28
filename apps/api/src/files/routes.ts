@@ -7,7 +7,7 @@ import { decodeOptionalCursor, encodeCursor } from '../pagination/cursor.js';
 const CURSOR_SCOPE = 'files';
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 24;
-const FILE_TOOL = 'file_create';
+const FILE_TOOLS = ['file_create', 'docx_copy'];
 
 type FileBlock = { type: 'file'; data: string; mediaType?: string; mimeType?: string; filename?: string };
 
@@ -51,7 +51,7 @@ fileRoutes.get('/', async (c) => {
   const rows = await prisma.message.findMany({
     where: {
       role: 'tool',
-      toolName: FILE_TOOL,
+      toolName: { in: FILE_TOOLS },
       conversation: { userId: c.get('principal').userId },
       ...(before ? {
         OR: [

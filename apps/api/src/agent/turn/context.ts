@@ -253,7 +253,7 @@ export async function prepareTurnContext(params: {
           ? `\nEstilos de párrafo que usa el documento (usá su id en paragraphs[].style; podés cambiarlos en styles):\n${formatDocxStyleList(styleList)}`
           : '',
         file.mediaType === FILE_MEDIA_TYPES.docx
-          ? '\nPara copiar el docx: el `__texto__` del markdown de arriba es una negrita real del original (va como run `bold: true`, no como `**`). Copiá el texto tal cual, sin reescribirlo ni corregirlo.'
+          ? '\nPara copiar el docx usá docx_copy (copia exacta, mismo formato; podés agregar párrafos al final con `append`). No rearmes el documento con file_create si solo pide una copia o un agregado al final. Si el `__texto__` del markdown de arriba es una negrita real del original, en file_create va como run `bold: true`, no como `**`. Copiá el texto tal cual, sin reescribirlo ni corregirlo.'
           : '',
       ].join('');
       parts.push(`Archivo adjunto «${file.name}» (${file.mediaType}):\n${text || '(sin texto extraíble)'}${styleNote}`);
