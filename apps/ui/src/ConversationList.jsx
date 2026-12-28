@@ -14,7 +14,7 @@ const delegationLabels = {
   running: 'Conversación delegada',
 };
 
-export default function ConversationList({ isSidebarOpen = false, hasActiveChat = false, activeId, activityByConversation = {}, delegationByConversation = {}, onSelect, onArchive, onOpenAdmin, onOpenMemory, onOpenIdentity, onOpenMcpConnections, onOpenImages, onOpenFiles, refreshKey }) {
+export default function ConversationList({ isSidebarOpen = false, hasActiveChat = false, activeId, activityByConversation = {}, delegationByConversation = {}, onSelect, onArchive, onOpenAdmin, onOpenMemory, onOpenIdentity, onOpenMcpConnections, onOpenImages, onOpenFiles, onOpenTasks, refreshKey }) {
   const [showArchived, setShowArchived] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
@@ -129,6 +129,7 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenMcpConnections} aria-label="Conexiones MCP" title="Conectar servidores MCP con OAuth"><Icon name="link" /><span>MCP</span></button>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenImages} aria-label="Imágenes generadas" title="Ver las imágenes que generó el agente"><Icon name="image" /><span>Imágenes</span></button>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenFiles} aria-label="Archivos generados" title="Ver los archivos que generó el agente"><Icon name="attach" /><span>Archivos</span></button>
+        <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenTasks} aria-label="Tareas programadas" title="Programar tareas por horario"><Icon name="task" /><span>Tareas</span></button>
         <button className={`${styles.sidebarAction} ${styles.sidebarToolbarAction}`} onClick={onOpenAdmin} aria-label="Configuración" title="Configuración del runtime"><Icon name="settings" /><span>Configuración</span></button>
       </div>
       <div className={styles.conversationHeadingRow}>
@@ -186,7 +187,7 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
               }}
             >
               <button type="button" className={styles.convSelect} onClick={() => !showArchived && onSelect(c.id)} disabled={showArchived} title={showArchived ? `${title} · Restaurá para abrirla` : title} aria-current={c.id === activeId ? 'page' : undefined}>
-                <span className={styles.convIcon} aria-hidden="true"><Icon name="chat" /></span>
+                <span className={styles.convIcon} aria-hidden="true"><Icon name={c.kind === 'scheduled_task' ? 'task' : 'chat'} /></span>
                 <span className={styles.convText}>
                   <span className={styles.convTitle}>{title}</span>
                   <span className={styles.convDate}>{fmtDate(c.updatedAt)}</span>

@@ -11,6 +11,7 @@ import McpConnections from './McpConnections.jsx';
 import ImageLibrary from './ImageLibrary.jsx';
 import FileLibrary from './FileLibrary.jsx';
 import useDelegationTracking from './useDelegationTracking.js';
+import ScheduledTasks from './ScheduledTasks.jsx';
 
 export default function App() {
   const [activeConv, setActiveConv] = useState(null);
@@ -105,6 +106,7 @@ export default function App() {
         onOpenMcpConnections={() => openPanel('mcp')}
         onOpenImages={() => openPanel('images')}
         onOpenFiles={() => openPanel('files')}
+        onOpenTasks={() => openPanel('tasks')}
         refreshKey={conversationRefreshKey}
       />
       {isSidebarOpen && (
@@ -146,6 +148,8 @@ export default function App() {
         <ImageLibrary onBack={() => setPanel(null)} onOpenConversation={selectConversation} onUseImage={useImageFromLibrary} />
       ) : panel === 'files' ? (
         <FileLibrary onBack={() => setPanel(null)} onOpenConversation={selectConversation} onUseFile={useFileFromLibrary} />
+      ) : panel === 'tasks' ? (
+        <ScheduledTasks onBack={() => setPanel(null)} onOpenConversation={selectConversation} />
       ) : !activeConv ? (
         <div className={ChatStyles.emptyState}>
           <div>Seleccioná un chat o creá uno nuevo</div>

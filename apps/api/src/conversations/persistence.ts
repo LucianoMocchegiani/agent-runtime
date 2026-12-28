@@ -22,6 +22,7 @@ function toConversationDto(row: {
   userId: string;
   title: string | null;
   agentProfileId: string | null;
+  kind: string;
   sortOrder: number;
   archivedAt: Date | null;
   createdAt: Date;
@@ -32,6 +33,7 @@ function toConversationDto(row: {
     userId: row.userId,
     title: row.title,
     agentProfileId: row.agentProfileId,
+    kind: row.kind === 'scheduled_task' ? 'scheduled_task' : 'chat',
     sortOrder: row.sortOrder,
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),

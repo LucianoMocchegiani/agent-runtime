@@ -38,6 +38,7 @@ export type Conversation = {
   createdAt: string;
   updatedAt: string;
   agentProfileId: string | null;
+  kind: 'chat' | 'scheduled_task';
   sortOrder: number;
 };
 
@@ -73,6 +74,51 @@ export type Delegation = {
 
 /** Evento recibido del stream recuperable de una delegación. */
 export type DelegationEvent = { id: string; type: string; data: unknown; createdAt: string };
+
+/** Tarea programada con el estado de su última ejecución. */
+export type ScheduledTask = {
+  id: string;
+  name: string;
+  prompt: string;
+  cron_expression: string;
+  timezone: string;
+  conversation_id: string;
+  enabled: boolean;
+  concurrency_policy: 'allow' | 'forbid' | 'replace';
+  max_retries: number;
+  run_timeout_sec: number;
+  misfire_policy: 'skip' | 'catchup';
+  next_run_at: string | null;
+  created_at: string;
+  updated_at: string;
+  last_run: { status: string; scheduled_for: string; finished_at: string | null; error_code: string | null } | null;
+};
+
+/** Run ejecutado por una tarea programada. */
+export type ScheduledTaskRun = {
+  id: string;
+  taskId: string;
+  status: string;
+  attempt: number;
+  scheduledFor: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  errorCode: string | null;
+};
+
+/** Campos aceptados al crear o editar una tarea programada. */
+export type ScheduledTaskInput = {
+  name?: string;
+  prompt?: string;
+  cronExpression?: string;
+  timezone?: string;
+  agentProfileId?: string;
+  enabled?: boolean;
+  concurrencyPolicy?: 'allow' | 'forbid' | 'replace';
+  maxRetries?: number;
+  runTimeoutSec?: number;
+  misfirePolicy?: 'skip' | 'catchup';
+};
 
 /** Mensaje serializado de usuario, asistente o herramienta. */
 export type Message = {

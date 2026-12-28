@@ -9,6 +9,8 @@ export type ConversationDto = {
   createdAt: string;
   updatedAt: string;
   agentProfileId: string | null;
+  /** 'chat' o 'scheduled_task' (hilo de una tarea programada). */
+  kind: 'chat' | 'scheduled_task';
   sortOrder: number;
 };
 

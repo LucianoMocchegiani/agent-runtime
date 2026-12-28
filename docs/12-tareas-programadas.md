@@ -175,13 +175,14 @@ Validación de `cron_expression` con `croner` (librería nueva, zero-dep): parse
 
 ## Estado
 
-- [ ] Migración SQL (`runtime.scheduled_tasks`, `runtime.task_runs`) + migración Prisma (`conversations.kind`)
-- [ ] Módulo `apps/api/src/scheduled-tasks/` (constants, contracts, persistence, service, routes, worker, cron)
-- [ ] Registro del worker en `apps/api/src/index.ts` (junto a `startDelegationWorker`)
-- [ ] Montaje de rutas en `apps/api/src/app.ts`
-- [ ] UI: ícono por `kind`, vista de tarea, badge
-- [ ] Tests
-- [ ] `croner` en `apps/api/package.json`
+- [x] Migración SQL (`runtime.scheduled_tasks`, `runtime.task_runs`) + migración Prisma (`conversations.kind`)
+- [x] Módulo `apps/api/src/scheduled-tasks/` (constants, contracts, persistence, service, routes, worker)
+- [x] Registro del worker en `apps/api/src/index.ts` (junto a `startDelegationWorker`)
+- [x] Montaje de rutas en `apps/api/src/app.ts` (`/v1/scheduled-tasks`)
+- [x] Cliente: `packages/client/src/scheduled-tasks.ts` + `Conversation.kind`
+- [x] UI: ícono por `kind`, panel `ScheduledTasks`, acceso en la barra lateral
+- [x] Tests: `contracts.test.ts` (cron) + `persistence.integration.test.ts` (idempotencia, claim, retry, aislamiento)
+- [x] `croner` en `apps/api/package.json`
 
 ## Riesgos conocidos
 
