@@ -18,6 +18,11 @@ const STYLE_PROPS = {
   alignment: { type: 'string', enum: ['left', 'right', 'center', 'both', 'start', 'end'] },
 };
 
+const SPACING_PROPS = {
+  spacingBeforePt: { type: 'number', description: 'Espacio antes del párrafo, en puntos.' },
+  spacingAfterPt: { type: 'number', description: 'Espacio después del párrafo, en puntos.' },
+};
+
 /**
  * Construye las herramientas de archivos del agente. No requieren configuración:
  * escriben y devuelven el archivo como bloque `file`, que la UI descarga.
@@ -29,7 +34,7 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
   return {
     docx_styles_list: tool({
       description:
-        'Lista los estilos de párrafo de un DOCX adjunto con sus propiedades efectivas (id, nombre, fuente, tamaño, color, negrita, alineación). Usala antes de regenerar o cambiar un DOCX para ver qué estilos tiene y cuáles podés reusar o pisar con `file_create`.',
+        'Lista los estilos de párrafo de un DOCX adjunto con sus propiedades efectivas (id, nombre, fuente, tamaño, color, negrita, alineación, espaciado, borde inferior). Usala antes de regenerar o cambiar un DOCX para ver qué estilos tiene y cuáles podés reusar o pisar con `file_create`.',
       inputSchema: jsonSchema<{ file?: string }>({
         type: 'object',
         properties: {
@@ -48,7 +53,7 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
 
     file_create: tool({
       description:
-        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas). En DOCX podés usar `paragraphs` en lugar de `lines` para dar formato por tramo (`runs` con negrita/itálica/color) y aplicar un `style` por id (p. ej. "Heading1"). Con `styles` definís o pisás estilos de párrafo por id.',
+        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas). En DOCX podés usar `paragraphs` en lugar de `lines` para dar formato por tramo (`runs` con negrita/itálica/color/fuente/tamaño), alinear cada párrafo y aplicar un `style` por id (p. ej. "Heading1"). Con `styles` definís o pisás estilos de párrafo por id (incluye espaciado y borde inferior).',
       inputSchema: jsonSchema<{
         format: FileFormat;
         filename: string;
@@ -67,12 +72,13 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
           paragraphs: {
             type: 'array',
             description:
-              'Solo DOCX. Reemplaza a `lines`. Cada párrafo puede traer `text` (admite `# `, `- ` y `**negrita**`), o `runs` con formato por tramo, y un `style` por id de Word (p. ej. "Heading1").',
+              'Solo DOCX. Reemplaza a `lines`. Cada párrafo puede traer `text` (admite `# `, `- ` y `**negrita**`), o `runs` con formato por tramo, un `style` por id de Word (p. ej. "Heading1") y una `alignment` propia.',
             items: {
               type: 'object',
               properties: {
                 text: { type: 'string' },
                 style: { type: 'string', description: 'Id de estilo de párrafo (p. ej. "Heading1", "Title").' },
+                alignment: { type: 'string', enum: ['left', 'right', 'center', 'both', 'start', 'end'], description: 'Alineación de este párrafo (p. ej. "center" para el nombre de un CV).' },
                 runs: {
                   type: 'array',
                   items: {
@@ -82,6 +88,8 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
                       bold: { type: 'boolean' },
                       italic: { type: 'boolean' },
                       color: { type: 'string', description: 'Hex sin # (p. ej. "C00000").' },
+                      font: { type: 'string', description: 'Fuente del tramo (p. ej. "Arial").' },
+                      fontSizePt: { type: 'number', description: 'Tamaño del tramo en puntos.' },
                     },
                     required: ['text'],
                     additionalProperties: false,
@@ -94,15 +102,17 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
           styles: {
             type: 'array',
             description:
-              'Solo DOCX. Estilos de párrafo por id: definen o pisan los de docx (o los del adjunto si usás su id).',
+              'Solo DOCX. Estilos de párrafo por id: definen o pisan los de docx (o los del adjunto si usás su id). Incluye espaciado y borde inferior.',
             items: {
               type: 'object',
               properties: {
                 id: { type: 'string' },
                 name: { type: 'string' },
                 ...STYLE_PROPS,
+                ...SPACING_PROPS,
                 bold: { type: 'boolean' },
                 italic: { type: 'boolean' },
+                borderBottom: { type: 'boolean', description: 'Dibuja una línea debajo de los párrafos con este estilo (p. ej. títulos de sección).' },
               },
               required: ['id'],
               additionalProperties: false,
@@ -114,6 +124,7 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
               'Opcional. Colores en hex sin # (p. ej. "1F4E79"). Si el usuario adjuntó un archivo, copiá su "Estilo del documento" y cambiá sólo lo que pidió. Si pide un estilo nuevo, escribilo acá. Medidas en twips (1 pt = 20 twips).',
             properties: {
               ...STYLE_PROPS,
+              ...SPACING_PROPS,
               headingColor: { type: 'string', description: 'Color de los títulos, hex sin #.' },
               headingSizePt: { type: 'number', description: 'Tamaño de los títulos en puntos.' },
               page: { type: 'object', properties: { width: { type: 'number' }, height: { type: 'number' } } },

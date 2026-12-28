@@ -3,7 +3,7 @@ import mammoth from 'mammoth';
 import { PDFParse } from 'pdf-parse';
 import PDFDocument from 'pdfkit';
 import { unzipSync } from 'fflate';
-import { AlignmentType, Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
+import { AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
 
 /** Formatos de archivo que el agente puede generar y el usuario adjuntar. */
 export const FILE_FORMATS = ['xlsx', 'docx', 'pdf'] as const;
@@ -38,15 +38,27 @@ export type FileStyle = {
   alignment?: Alignment;
   page?: { width?: number; height?: number };
   margin?: { top?: number; right?: number; bottom?: number; left?: number };
+  /** Espaciado antes/después de los párrafos, en puntos (default del documento). */
+  spacingBeforePt?: number;
+  spacingAfterPt?: number;
+  /** Solo lectura: tamaño del run más grande del documento (p. ej. el nombre en un CV). */
+  maxFontSizePt?: number;
   /** Solo XLSX: color hex de fondo de la primera fila (cabecera, en negrita). */
   headerFill?: string;
 };
 
 /** Un tramo de texto con formato propio dentro de un párrafo DOCX. */
-export type DocxRun = { text: string; bold?: boolean; italic?: boolean; color?: string };
+export type DocxRun = {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  color?: string;
+  font?: string;
+  fontSizePt?: number;
+};
 
 /** Un párrafo DOCX: texto plano (con el markup de `lines`) o runs con formato, y opcionalmente un estilo. */
-export type DocxParagraph = { text?: string; style?: string; runs?: DocxRun[] };
+export type DocxParagraph = { text?: string; style?: string; alignment?: Alignment; runs?: DocxRun[] };
 
 /** Definición (o redefinición) de un estilo de párrafo DOCX, por su id de Word. */
 export type DocxStyleDef = {
@@ -58,19 +70,13 @@ export type DocxStyleDef = {
   bold?: boolean;
   italic?: boolean;
   alignment?: Alignment;
+  spacingBeforePt?: number;
+  spacingAfterPt?: number;
+  borderBottom?: boolean;
 };
 
 /** Estilo de párrafo leído de un DOCX, con sus propiedades resueltas. */
-export type DocxStyleInfo = {
-  id: string;
-  name?: string;
-  font?: string;
-  fontSizePt?: number;
-  color?: string;
-  bold?: boolean;
-  italic?: boolean;
-  alignment?: Alignment;
-};
+export type DocxStyleInfo = DocxStyleDef;
 
 type FileContent = {
   format: FileFormat;
@@ -105,6 +111,8 @@ export function sanitizeFileStyle(style?: FileStyle): FileStyle | undefined {
     margin: margin
       ? { top: positive(margin.top), right: positive(margin.right), bottom: positive(margin.bottom), left: positive(margin.left) }
       : undefined,
+    spacingBeforePt: positive(style.spacingBeforePt, 400),
+    spacingAfterPt: positive(style.spacingAfterPt, 400),
     headerFill: typeof style.headerFill === 'string' && HEX_COLOR.test(style.headerFill) ? style.headerFill : undefined,
   };
 }
@@ -120,6 +128,8 @@ export function sanitizeDocxRuns(runs?: DocxRun[]): DocxRun[] | undefined {
       ...(run.bold === true ? { bold: true } : {}),
       ...(run.italic === true ? { italic: true } : {}),
       ...(typeof run.color === 'string' && HEX_COLOR.test(run.color) ? { color: run.color } : {}),
+      ...(typeof run.font === 'string' ? { font: run.font.slice(0, 64) } : {}),
+      ...(positive(run.fontSizePt, 400) ? { fontSizePt: positive(run.fontSizePt, 400) } : {}),
     });
   }
   return out.length > 0 ? out : undefined;
@@ -141,6 +151,9 @@ export function sanitizeDocxStyles(styles?: DocxStyleDef[]): DocxStyleDef[] | un
       ...(style.bold === true ? { bold: true } : {}),
       ...(style.italic === true ? { italic: true } : {}),
       ...(style.alignment && ALIGNMENTS.has(style.alignment) ? { alignment: style.alignment } : {}),
+      ...(positive(style.spacingBeforePt, 400) ? { spacingBeforePt: positive(style.spacingBeforePt, 400) } : {}),
+      ...(positive(style.spacingAfterPt, 400) ? { spacingAfterPt: positive(style.spacingAfterPt, 400) } : {}),
+      ...(style.borderBottom === true ? { borderBottom: true } : {}),
     });
   }
   return out.length > 0 ? out : undefined;
@@ -187,7 +200,24 @@ export async function renderFile(content: FileContent): Promise<{ data: Buffer; 
     const styleDefs = sanitizeDocxStyles(content.styles)?.map((def) => ({
       id: def.id,
       ...(def.name ? { name: def.name } : {}),
-      ...(def.alignment ? { paragraph: { alignment: def.alignment } } : {}),
+      ...(def.alignment || def.spacingBeforePt || def.spacingAfterPt || def.borderBottom
+        ? {
+          paragraph: {
+            ...(def.alignment ? { alignment: def.alignment } : {}),
+            ...(def.spacingBeforePt || def.spacingAfterPt
+              ? {
+                spacing: {
+                  ...(def.spacingBeforePt ? { before: Math.round(def.spacingBeforePt * 20) } : {}),
+                  ...(def.spacingAfterPt ? { after: Math.round(def.spacingAfterPt * 20) } : {}),
+                },
+              }
+              : {}),
+            ...(def.borderBottom
+              ? { border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: 'auto', space: 1 } } }
+              : {}),
+          },
+        }
+        : {}),
       ...(def.font || def.fontSizePt || def.color || def.bold || def.italic
         ? {
           run: {
@@ -209,11 +239,24 @@ export async function renderFile(content: FileContent): Promise<{ data: Buffer; 
       ...(style?.fontSizePt ? { size: Math.round(style.fontSizePt * 2) } : {}),
       ...(style?.color ? { color: style.color } : {}),
     };
+    const defaultSpacing = style?.spacingBeforePt || style?.spacingAfterPt
+      ? {
+        ...(style.spacingBeforePt ? { before: Math.round(style.spacingBeforePt * 20) } : {}),
+        ...(style.spacingAfterPt ? { after: Math.round(style.spacingAfterPt * 20) } : {}),
+      }
+      : undefined;
     const hasHeadingStyle = Object.keys(headingRun).length > 0;
     data = await Packer.toBuffer(new Document({
       styles: {
         default: {
-          ...(Object.keys(defaultRun).length > 0 ? { document: { run: defaultRun } } : {}),
+          ...(Object.keys(defaultRun).length > 0 || defaultSpacing
+            ? {
+              document: {
+                ...(Object.keys(defaultRun).length > 0 ? { run: defaultRun } : {}),
+                ...(defaultSpacing ? { paragraph: { spacing: defaultSpacing } } : {}),
+              },
+            }
+            : {}),
           ...(hasHeadingStyle ? { heading1: { run: headingRun }, heading2: { run: headingRun }, heading3: { run: headingRun } } : {}),
         },
         ...(styleDefs.length > 0 ? { paragraphStyles: styleDefs } : {}),
@@ -238,8 +281,8 @@ export async function renderFile(content: FileContent): Promise<{ data: Buffer; 
  * Markup mínimo en `lines` para DOCX: `# `/`## `/`### ` = títulos, `- ` = viñeta,
  * `**texto**` = negrita. Sin markup, la línea sale como párrafo plano.
  */
-function docxParagraph(line: string, style?: FileStyle, styleId?: string): Paragraph {
-  const alignment = style?.alignment;
+function docxParagraph(line: string, style?: FileStyle, styleId?: string, paragraphAlignment?: Alignment): Paragraph {
+  const alignment = paragraphAlignment ?? style?.alignment;
   const heading = /^(#{1,3})\s+(.*)$/.exec(line);
   if (heading) {
     const levels = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3];
@@ -270,17 +313,20 @@ function docxParagraph(line: string, style?: FileStyle, styleId?: string): Parag
  */
 function docxRichParagraph(paragraph: DocxParagraph, style?: FileStyle): Paragraph {
   const styleId = typeof paragraph.style === 'string' && paragraph.style.trim() ? paragraph.style.trim() : undefined;
+  const alignment = (paragraph.alignment && ALIGNMENTS.has(paragraph.alignment) ? paragraph.alignment : undefined) ?? style?.alignment;
   const runs = sanitizeDocxRuns(paragraph.runs);
-  if (!runs) return docxParagraph(paragraph.text ?? '', style, styleId);
+  if (!runs) return docxParagraph(paragraph.text ?? '', style, styleId, alignment);
   return new Paragraph({
     children: runs.map(run => new TextRun({
       text: run.text,
       ...(run.bold ? { bold: true } : {}),
       ...(run.italic ? { italics: true } : {}),
       ...(run.color ? { color: run.color } : style?.color ? { color: style.color } : {}),
+      ...(run.font ? { font: run.font } : {}),
+      ...(run.fontSizePt ? { size: Math.round(run.fontSizePt * 2) } : {}),
     })),
     ...(styleId ? { style: styleId } : {}),
-    ...(style?.alignment ? { alignment: style.alignment } : {}),
+    ...(alignment ? { alignment } : {}),
   });
 }
 
@@ -316,6 +362,15 @@ export function extractDocxStyle(data: Uint8Array): FileStyle {
   const heading1 = /<w:style[^>]*w:styleId="Heading1"[^>]*>[\s\S]*?<\/w:style>/.exec(styles)?.[0] ?? '';
   const headingColor = attr(heading1, 'w:color', 'w:val');
   const headingSz = Number(attr(heading1, 'w:sz', 'w:val'));
+  // Espaciado por defecto de los párrafos: vive en w:pPrDefault del styles.xml.
+  const fromDefaultPPr = /<w:pPrDefault>[\s\S]*?<\/w:pPrDefault>/.exec(styles)?.[0] ?? '';
+  const defaultSpacing = /<w:spacing[^>]*\/>/.exec(fromDefaultPPr)?.[0] ?? '';
+  const beforeTw = twips(attr(defaultSpacing, 'w:spacing', 'w:before'));
+  const afterTw = twips(attr(defaultSpacing, 'w:spacing', 'w:after'));
+  // El run más grande del documento (el nombre, en un CV).
+  const runSizes = [...doc.matchAll(/<w:sz w:val="(\d+)"/g)]
+    .map(match => Number(match[1]) / 2)
+    .filter(n => Number.isFinite(n) && n > 0);
   const pgSz = /<w:pgSz[^>]*\/>/.exec(doc)?.[0] ?? '';
   const pgMar = /<w:pgMar[^>]*\/>/.exec(doc)?.[0] ?? '';
   const jcCounts = new Map<string, number>();
@@ -342,6 +397,9 @@ export function extractDocxStyle(data: Uint8Array): FileStyle {
         left: twips(attr(pgMar, 'w:pgMar', 'w:left')),
       }
       : undefined,
+    spacingBeforePt: beforeTw ? beforeTw / 20 : undefined,
+    spacingAfterPt: afterTw ? afterTw / 20 : undefined,
+    maxFontSizePt: runSizes.length > 0 ? Math.max(...runSizes) : undefined,
   };
 }
 
@@ -363,6 +421,9 @@ export function extractDocxStyleList(data: Uint8Array): DocxStyleInfo[] {
     const pPr = /<w:pPr>[\s\S]*?<\/w:pPr>/.exec(block)?.[0] ?? '';
     const sz = Number(attr(rPr, 'w:sz', 'w:val'));
     const color = attr(rPr, 'w:color', 'w:val');
+    const spacing = /<w:spacing[^>]*\/>/.exec(pPr)?.[0] ?? '';
+    const before = Number(attr(spacing, 'w:spacing', 'w:before'));
+    const after = Number(attr(spacing, 'w:spacing', 'w:after'));
     raw.push({
       id,
       name: attr(block, 'w:name', 'w:val'),
@@ -373,6 +434,9 @@ export function extractDocxStyleList(data: Uint8Array): DocxStyleInfo[] {
       bold: /<w:b\s*\/>|<w:b [^>]*w:val="(?:1|true)"/.test(rPr) ? true : undefined,
       italic: /<w:i\s*\/>|<w:i [^>]*w:val="(?:1|true)"/.test(rPr) ? true : undefined,
       alignment: attr(pPr, 'w:jc', 'w:val') as Alignment | undefined,
+      spacingBeforePt: Number.isFinite(before) && before > 0 ? before / 20 : undefined,
+      spacingAfterPt: Number.isFinite(after) && after > 0 ? after / 20 : undefined,
+      borderBottom: /<w:pBdr[\s\S]*?<w:bottom\b/.test(pPr) ? true : undefined,
     });
   }
   const byId = new Map(raw.map(style => [style.id, style]));
@@ -390,13 +454,18 @@ export function extractDocxStyleList(data: Uint8Array): DocxStyleInfo[] {
       out.bold ??= parent.bold;
       out.italic ??= parent.italic;
       out.alignment ??= parent.alignment;
+      out.spacingBeforePt ??= parent.spacingBeforePt;
+      out.spacingAfterPt ??= parent.spacingAfterPt;
+      out.borderBottom ??= parent.borderBottom;
       out.name ??= parent.name;
       parentId = parent.basedOn;
     }
     delete out.basedOn;
     return out;
   });
-  return resolved.filter(style => style.font || style.fontSizePt || style.color || style.bold || style.italic || style.alignment);
+  return resolved.filter(style =>
+    style.font || style.fontSizePt || style.color || style.bold || style.italic || style.alignment
+    || style.spacingBeforePt || style.spacingAfterPt || style.borderBottom);
 }
 
 /** Extrae texto plano de un xlsx, docx o pdf; devuelve '' si el formato no se reconoce. */
