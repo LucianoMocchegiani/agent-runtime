@@ -470,13 +470,15 @@ export function extractDocxStyleList(data: Uint8Array): DocxStyleInfo[] {
     delete out.basedOn;
     return out;
   });
-  return resolved.filter(style =>
-    // Si el documento declara pStyle, sólo esos estilos importan: listar el catálogo entero de Word confunde al modelo.
-    (used.size === 0 || used.has(style.id))
+  const base = resolved.filter(style =>
     // Deja fuera los estilos de fábrica que ningún archivo real usa (índices, notas).
-    && !/^(?:TOC\d+|FootnoteText|EndnoteText|Strong)$/.test(style.id)
+    !/^(?:TOC\d+|FootnoteText|EndnoteText|Strong)$/.test(style.id)
     && (style.font || style.fontSizePt || style.color || style.bold || style.italic || style.alignment
     || style.spacingBeforePt || style.spacingAfterPt || style.borderBottom));
+  // Si el documento declara pStyle, sólo esos estilos importan: listar el catálogo entero de Word confunde al modelo.
+  // Un docx de Word suele usar sólo `Normal` (sin propiedades propias): ahí el filtro daría lista vacía, así que se cae a `base`.
+  const onlyUsed = base.filter(style => used.has(style.id));
+  return onlyUsed.length > 0 ? onlyUsed : base;
 }
 
 /**
