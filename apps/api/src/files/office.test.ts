@@ -260,6 +260,33 @@ test('copyDocx replace cambia el texto aunque Word lo haya partido en varios run
   assert.equal(loop.replaced, 1);
 });
 
+test('copyDocx matchea el `from` copiado del markdown que ve el modelo (__negrita__, # título, - viñeta, \\*)', async () => {
+  const original = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    paragraphs: [
+      { text: 'PERFIL PROFESIONAL', style: 'Heading1' },
+      { runs: [{ text: 'Lider Tecnico', bold: true }, { text: ' — BAX' }] },
+      { runs: [{ text: 'Texto con ' }, { text: 'itálica', italic: true }, { text: ' y ' }, { text: 'negrita', bold: true }] },
+    ],
+  });
+  // lo que realmente lee el modelo
+  const seen = await extractFileText(new Uint8Array(original.data), FILE_MEDIA_TYPES.docx);
+  assert.match(seen, /__Lider Tecnico__/);
+  const { data, replaced } = copyDocx(new Uint8Array(original.data), [], [
+    { from: '__Lider Tecnico__ — BAX', to: 'Backend Dev' },
+    { from: '# PERFIL PROFESIONAL', to: 'SOBRE MÍ' },
+    { from: 'Texto con *itálica* y __negrita__', to: 'Texto nuevo' },
+  ]);
+  assert.equal(replaced, 3);
+  const text = await extractFileText(new Uint8Array(data), FILE_MEDIA_TYPES.docx);
+  assert.match(text, /Backend Dev/);
+  assert.match(text, /SOBRE MÍ/);
+  assert.match(text, /Texto nuevo/);
+  assert.doesNotMatch(text, /Tecnico|PERFIL|itálica/);
+  // el `__` que trae el markdown no se confunde con un pedido sin marcadores
+  assert.equal(copyDocx(new Uint8Array(original.data), [], [{ from: 'Lider Tecnico', to: 'x' }]).replaced, 1);
+});
+
 test('extractDocxStyle toma color y tamaño del estilo de título que el documento usa, no del Heading1 de fábrica', async () => {
   const { data } = await renderFile({
     format: 'docx', filename: 'cv', lines: [],

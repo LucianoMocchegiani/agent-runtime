@@ -362,6 +362,16 @@ export type DocxInsert = { after: string; text: string; format?: DocxRunFormat }
 
 const xmlDecode = (text: string) => text
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+
+/**
+ * El modelo lee el adjunto como markdown (mammoth): `__negrita__`, `# `, `- `, `\*`. Si copia
+ * el texto tal cual, esos marcadores no están en el documento y el match falla: acá se sacan.
+ * shortcut: un `*`/`_` literal del documento también se pierde al buscar; normalizar por posición si hace falta.
+ */
+const plainFrom = (text: string) => text
+  .replace(/^\s*(?:#+\s+|[-*]\s+)/gm, '')
+  .replace(/__|\*\*|\*|\\/g, '')
+  .replace(/\n{2,}/g, '\n');
 const xmlEncode = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Propiedades de run (`<w:rPr>`) que corresponden a `f`. */
@@ -513,9 +523,10 @@ export function copyDocx(
   if (!extra && replace.length === 0 && insert.length === 0) return { data: Buffer.from(data), replaced: 0, inserted: 0 };
   const paraRe = /<w:p[\s>][\s\S]*?<\/w:p>/g;
   const blocks = [...xml.matchAll(paraRe)].map(match => match[0]);
+  const pairs = replace.map(p => ({ ...p, from: plainFrom(p.from) }));
   let replaced = 0;
   let inserted = 0;
-  for (const pair of replace) {
+  for (const pair of pairs) {
     if (!pair.from) continue;
     let searchFrom = 0;
     for (;;) {
@@ -553,7 +564,7 @@ export function copyDocx(
   const extras = new Map<number, string>();
   for (const item of insert) {
     if (!item.text) continue;
-    const index = blocks.findIndex(block => block !== '' && blockText(block).includes(item.after));
+    const index = blocks.findIndex(block => block !== '' && blockText(block).includes(plainFrom(item.after)));
     if (index === -1) continue;
     extras.set(index, `${extras.get(index) ?? ''}${paragraphXml(item.text, item.format)}`);
     inserted++;
