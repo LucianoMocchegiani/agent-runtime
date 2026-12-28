@@ -4,6 +4,9 @@ import Icon from './Icon.jsx';
 import sharedStyles from './admin-memory.module.css';
 import styles from './ScheduledTasks.module.css';
 
+// h23: es-AR con hour12:false imprime 24:00 para medianoche.
+const formatDate = (iso) => new Date(iso).toLocaleString('es-AR', { hourCycle: 'h23' });
+
 const emptyDraft = {
   name: '',
   prompt: '',
@@ -128,9 +131,9 @@ export default function ScheduledTasks({ onBack, onOpenConversation }) {
             <div>
               <h2>{task.name}</h2>
               <p className={styles.meta}>{task.cron_expression} · {task.timezone} · {task.enabled ? 'activa' : 'pausada'}</p>
-              <p className={styles.meta}>Próxima: {task.next_run_at ? new Date(task.next_run_at).toLocaleString('es-AR') : '—'}</p>
+              <p className={styles.meta}>Próxima: {task.next_run_at ? formatDate(task.next_run_at) : '—'}</p>
               {task.last_run && (
-                <p className={styles.meta}>Última: {task.last_run.status} ({new Date(task.last_run.scheduled_for).toLocaleString('es-AR')}){task.last_run.error_code ? ` · ${task.last_run.error_code}` : ''}</p>
+                <p className={styles.meta}>Última: {task.last_run.status} ({formatDate(task.last_run.scheduled_for)}){task.last_run.error_code ? ` · ${task.last_run.error_code}` : ''}</p>
               )}
             </div>
             <div className={styles.actions}>
@@ -144,7 +147,7 @@ export default function ScheduledTasks({ onBack, onOpenConversation }) {
             <ul className={styles.runs}>
               {runsByTask[task.id].length === 0 && <li>Sin ejecuciones todavía.</li>}
               {runsByTask[task.id].map(run => (
-                <li key={run.id}>{run.status} · {new Date(run.scheduledFor).toLocaleString('es-AR')}{run.errorCode ? ` · ${run.errorCode}` : ''}</li>
+                <li key={run.id}>{run.status} · {formatDate(run.scheduledFor)}{run.errorCode ? ` · ${run.errorCode}` : ''}</li>
               ))}
             </ul>
           )}
