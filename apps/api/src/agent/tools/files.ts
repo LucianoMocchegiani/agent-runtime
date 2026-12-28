@@ -4,6 +4,7 @@ import {
   FILE_MEDIA_TYPES,
   copyDocx,
   copyXlsx,
+  type DocxInsert,
   type DocxReplace,
   extractDocxStyleList,
   formatDocxStyleList,
@@ -21,6 +22,18 @@ const STYLE_PROPS = {
   fontSizePt: { type: 'number', description: 'Tamaño del texto en puntos.' },
   color: { type: 'string', description: 'Color del texto, hex sin # (p. ej. "333333").' },
   alignment: { type: 'string', enum: ['left', 'right', 'center', 'both', 'start', 'end'] },
+};
+
+const RUN_FORMAT_SCHEMA = {
+  type: 'object' as const,
+  description: 'Formato del texto nuevo (opcional): negrita, itálica, color y/o tamaño.',
+  properties: {
+    bold: { type: 'boolean' as const },
+    italic: { type: 'boolean' as const },
+    color: { type: 'string' as const, description: 'Hex sin # (p. ej. "C00000").' },
+    fontSizePt: { type: 'number' as const, description: 'Tamaño en puntos.' },
+  },
+  additionalProperties: false,
 };
 
 const SPACING_PROPS = {
@@ -41,8 +54,8 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
   return {
     docx_copy: tool({
       description:
-        'Copia un DOCX adjunto TAL CUAL (mismo texto, estilos, negritas, viñetas, tabs, tamaños y márgenes), reemplaza texto con `replace` y/o agrega párrafos con `append`. Usala cuando el usuario pida "hacé una copia de este documento", "una copia con un cambio al final" o "adaptá este CV a otro perfil": el formato del original se conserva. Si hay más de un DOCX adjunto, pasá `file`. No rearmes el documento con file_create.',
-      inputSchema: jsonSchema<{ file?: string; filename?: string; append?: string[]; replace?: DocxReplace[] }>({
+        'Copia un DOCX adjunto TAL CUAL (mismo texto, estilos, negritas, viñetas, tabs, tamaños y márgenes) y le aplica los cambios pedidos: `replace` (reemplazar texto, incluso cruzando párrafos), `insert` (párrafos nuevos en el medio, después de un texto) y `append` (párrafos al final). Usala cuando el usuario pida "hacé una copia de este documento", editarlo o "adaptá este CV a otro perfil": el formato del original se conserva. Si hay más de un DOCX adjunto, pasá `file`. No rearmes el documento con file_create.',
+      inputSchema: jsonSchema<{ file?: string; filename?: string; append?: string[]; replace?: DocxReplace[]; insert?: DocxInsert[] }>({
         type: 'object',
         properties: {
           file: { type: 'string', description: 'Nombre del DOCX adjunto a copiar. Obligatorio si hay más de uno.' },
@@ -54,35 +67,57 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
           },
           replace: {
             type: 'array',
-            description: 'Reemplazos de texto: cada `from` es el texto EXACTO tal como aparece en el documento (dentro de un mismo párrafo) y `to` el nuevo texto. Conserva la negrita/tamaño del texto reemplazado. Sirve para adaptar el contenido (p. ej. cambiar el perfil del CV) sin perder formato.',
+            description: 'Reemplazos de texto. `from` es el texto tal cual aparece en el documento: puede estar dentro de un párrafo o cruzar varios (unilos con \\n en el mismo orden). `to` vacío ("") borra el texto; si con eso el párrafo queda vacío, se borra el párrafo. Conserva la negrita/tamaño del texto reemplazado; `format` lo cambia (negrita, itálica, color, tamaño) — ej. {bold:true}.',
             items: {
               type: 'object',
               properties: {
                 from: { type: 'string', description: 'Texto a buscar, tal cual figura en el documento.' },
-                to: { type: 'string', description: 'Texto que lo reemplaza.' },
+                to: { type: 'string', description: 'Texto que lo reemplaza ("" para borrarlo).' },
+                format: RUN_FORMAT_SCHEMA,
               },
               required: ['from', 'to'],
+              additionalProperties: false,
+            },
+          },
+          insert: {
+            type: 'array',
+            description: 'Párrafos nuevos insertados en el medio del documento: cada uno va justo DESPUÉS del párrafo que contiene el texto `after`.',
+            items: {
+              type: 'object',
+              properties: {
+                after: { type: 'string', description: 'Texto (o parte) del párrafo después del cual se inserta.' },
+                text: { type: 'string', description: 'Texto del párrafo nuevo.' },
+                format: RUN_FORMAT_SCHEMA,
+              },
+              required: ['after', 'text'],
               additionalProperties: false,
             },
           },
         },
         additionalProperties: false,
       }),
-      execute: async ({ file, filename, append, replace }) => {
+      execute: async ({ file, filename, append, replace, insert }) => {
         const target = file ? docxFiles.find(f => f.name === file) : docxFiles[0];
         if (!target) {
           const names = docxNames.join(', ') || '(ninguno)';
           return { content: [{ type: 'text' as const, text: `No hay un DOCX adjunto con ese nombre. Disponibles: ${names}.` }] };
         }
-        const { data, replaced } = copyDocx(target.data, append ?? [], replace ?? []);
+        const { data, replaced, inserted } = copyDocx(target.data, append ?? [], replace ?? [], insert ?? []);
         const name = normalizeFilename(filename || `${target.name.replace(/\.docx$/i, '')}_copia`, 'docx');
-        const missing = (replace ?? []).filter(r => r.from).map(r => r.from);
+        const asked = (replace ?? []).filter(r => r.from).map(r => r.from);
+        const askedInsert = (insert ?? []).filter(i => i.text).length;
+        const warnings = [
+          ...(replace?.length && replaced === 0
+            ? [`Atención: ningún reemplazo encontró su texto (${asked.join(' | ')}). Copiá el \`from\` tal cual figura en el documento.`]
+            : []),
+          ...(askedInsert && inserted < askedInsert
+            ? [`Atención: se insertaron ${inserted} de ${askedInsert} párrafos: no encontré el texto \`after\` de alguno.`]
+            : []),
+        ];
         return {
           content: [
             { type: 'file' as const, data: data.toString('base64'), mediaType: FILE_MEDIA_TYPES.docx, filename: name },
-            ...(replaced < (replace ?? []).filter(r => r.from).length && replace?.length
-              ? [{ type: 'text' as const, text: `Atención: se hicieron ${replaced} reemplazos y pediste ${replace.filter(r => r.from).length}. Revisá que cada \`from\` esté escrito igual que en el documento (mismo párrafo): ${missing.join(' | ')}` }]
-              : []),
+            ...warnings.map(text => ({ type: 'text' as const, text })),
           ],
         };
       },
@@ -99,8 +134,8 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
 
     xlsx_copy: tool({
       description:
-        'Copia un XLSX adjunto TAL CUAL (mismas hojas, estilos, anchos, fórmulas y formato) y le agrega filas al final de la primera hoja. Usala cuando el usuario pida "hacé una copia de esta planilla" o "una copia con filas al final": es exacta. Si hay más de un XLSX adjunto, pasá `file`. No rearmes la planilla con file_create.',
-      inputSchema: jsonSchema<{ file?: string; filename?: string; append?: string[] }>({
+        'Copia un XLSX adjunto TAL CUAL (mismas hojas, estilos, anchos, fórmulas y formato), reemplaza texto en las celdas con `replace` y le agrega filas al final de la primera hoja con `append`. Usala cuando el usuario pida "hacé una copia de esta planilla", cambiarla o "una copia con filas al final": es exacta. Si hay más de un XLSX adjunto, pasá `file`. No rearmes la planilla con file_create.',
+      inputSchema: jsonSchema<{ file?: string; filename?: string; append?: string[]; replace?: Array<{ from: string; to: string }> }>({
         type: 'object',
         properties: {
           file: { type: 'string', description: 'Nombre del XLSX adjunto a copiar. Obligatorio si hay más de uno.' },
@@ -110,19 +145,37 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
             items: { type: 'string' },
             description: 'Filas de texto plano a agregar AL FINAL de la primera hoja; las celdas se separan con tabulaciones o comas. Se insertan sin formato.',
           },
+          replace: {
+            type: 'array',
+            description: 'Reemplazos de texto dentro de una celda (el texto de la celda va completo, tal cual figura arriba). Conserva el formato de la celda.',
+            items: {
+              type: 'object',
+              properties: {
+                from: { type: 'string', description: 'Texto a buscar, tal cual figura en la celda.' },
+                to: { type: 'string', description: 'Texto que lo reemplaza ("" para borrarlo).' },
+              },
+              required: ['from', 'to'],
+              additionalProperties: false,
+            },
+          },
         },
         additionalProperties: false,
       }),
-      execute: async ({ file, filename, append }) => {
+      execute: async ({ file, filename, append, replace }) => {
         const target = file ? xlsxFiles.find(f => f.name === file) : xlsxFiles[0];
         if (!target) {
           const names = xlsxNames.join(', ') || '(ninguno)';
           return { content: [{ type: 'text' as const, text: `No hay un XLSX adjunto con ese nombre. Disponibles: ${names}.` }] };
         }
-        const data = copyXlsx(target.data, append ?? []);
+        const { data, replaced } = copyXlsx(target.data, append ?? [], replace ?? []);
         const name = normalizeFilename(filename || `${target.name.replace(/\.xlsx$/i, '')}_copia`, 'xlsx');
         return {
-          content: [{ type: 'file' as const, data: data.toString('base64'), mediaType: FILE_MEDIA_TYPES.xlsx, filename: name }],
+          content: [
+            { type: 'file' as const, data: data.toString('base64'), mediaType: FILE_MEDIA_TYPES.xlsx, filename: name },
+            ...(replace?.length && replaced === 0
+              ? [{ type: 'text' as const, text: `Atención: ningún reemplazo encontró su texto (${replace.map(r => r.from).join(' | ')}). Copiá el \`from\` tal cual figura en la celda.` }]
+              : []),
+          ],
         };
       },
       toModelOutput: ({ output }) => {

@@ -279,7 +279,7 @@ test('copyXlsx conserva hojas, formato y agrega filas al final de la primera', a
     format: 'xlsx', filename: 'caja', title: 'Enero', lines: ['Producto\tPrecio', 'Cafe\t1000'],
     style: { headerFill: 'FF0000' },
   });
-  const copy = copyXlsx(new Uint8Array(original.data), ['Té\t2000']);
+  const copy = copyXlsx(new Uint8Array(original.data), ['Té\t2000']).data;
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(copy as unknown as ArrayBuffer);
   const sheet = wb.getWorksheet('Enero')!;
@@ -290,7 +290,52 @@ test('copyXlsx conserva hojas, formato y agrega filas al final de la primera', a
   const header = sheet.getRow(1).getCell(1).fill as { fgColor?: { argb?: string } } | undefined;
   assert.equal(header?.fgColor?.argb, 'FFFF0000', 'el fondo de la cabecera sigue');
   // sin agregado la copia es el mismo archivo
-  assert.deepEqual(copyXlsx(new Uint8Array(original.data)), Buffer.from(original.data));
+  assert.deepEqual(copyXlsx(new Uint8Array(original.data)).data, Buffer.from(original.data));
+  // replace cambia el texto de la celda y conserva el resto
+  const replaced = copyXlsx(new Uint8Array(original.data), [], [{ from: 'Cafe', to: 'Té' }]);
+  assert.equal(replaced.replaced, 1);
+  const wb2 = new ExcelJS.Workbook();
+  await wb2.xlsx.load(replaced.data as unknown as ArrayBuffer);
+  const sheet2 = wb2.getWorksheet('Enero')!;
+  assert.equal(sheet2.getRow(2).getCell(1).value, 'Té');
+  assert.equal(sheet2.rowCount, 2);
+});
+
+test('copyDocx replace cruza párrafos, borra y aplica formato; insert agrega en el medio', async () => {
+  const original = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    paragraphs: [
+      { text: 'PERFIL' },
+      { text: 'Primera línea del perfil' },
+      { text: 'Segunda línea del perfil' },
+      { text: 'EXPERIENCIA' },
+    ],
+  });
+  const { data, replaced, inserted } = copyDocx(
+    new Uint8Array(original.data),
+    ['Agregado al final'],
+    [
+      { from: 'Primera línea del perfil\nSegunda línea del perfil', to: 'Perfil reescrito', format: { bold: true, fontSizePt: 14, color: 'C00000' } },
+      { from: 'EXPERIENCIA', to: '' },
+    ],
+    [{ after: 'PERFIL', text: 'Sub', format: { italic: true } }],
+  );
+  const text = await extractFileText(new Uint8Array(data), FILE_MEDIA_TYPES.docx);
+  assert.equal(replaced, 2);
+  assert.equal(inserted, 1);
+  assert.match(text, /Perfil reescrito/);
+  assert.doesNotMatch(text, /Segunda línea del perfil/);
+  assert.doesNotMatch(text, /EXPERIENCIA/);
+  assert.ok(text.indexOf('Sub') > text.indexOf('PERFIL') && text.indexOf('Sub') < text.indexOf('Perfil reescrito'));
+  assert.ok(text.lastIndexOf('Agregado al final') > text.indexOf('Perfil reescrito'));
+  const zip = unzipSync(new Uint8Array(data), { filter: f => f.name === 'word/document.xml' });
+  const docXml = Buffer.from(zip['word/document.xml']).toString('utf8');
+  assert.match(docXml, /<w:b\/><w:color w:val="C00000"\/><w:sz w:val="28"\/>/, 'el formato del reemplazo queda en el run');
+  assert.match(docXml, /<w:i\/>/, 'la itálica del insert');
+  // format dentro del mismo párrafo: queda en el rPr del run que tenía el texto
+  const sameBlock = copyDocx(new Uint8Array(original.data), [], [{ from: 'EXPERIENCIA', to: 'EXPERIENCIA', format: { italic: true } }]);
+  const sameXml = Buffer.from(unzipSync(new Uint8Array(sameBlock.data), { filter: f => f.name === 'word/document.xml' })['word/document.xml']).toString('utf8');
+  assert.match(sameXml, /<w:rPr><w:i\/><\/w:rPr>/);
 });
 
 test('normaliza el nombre y agrega la extensión si falta', async () => {

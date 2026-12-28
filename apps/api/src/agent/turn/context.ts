@@ -253,9 +253,9 @@ export async function prepareTurnContext(params: {
           ? `\nEstilos de párrafo que usa el documento (usá su id en paragraphs[].style; podés cambiarlos en styles):\n${formatDocxStyleList(styleList)}`
           : '',
         file.mediaType === FILE_MEDIA_TYPES.docx
-          ? '\nPara copiar el docx usá docx_copy (copia exacta, mismo formato; podés agregar párrafos al final con `append` y reemplazar texto con `replace: [{from, to}]` — `from` tal cual figura en el texto de arriba, dentro del mismo párrafo; conserva el formato). No rearmes el documento con file_create si pide una copia, un agregado o adaptarlo a otro perfil. Si el `__texto__` del markdown de arriba es una negrita real del original, en file_create va como run `bold: true`, no como `**`. Copiá el texto tal cual, sin reescribirlo ni corregirlo.'
+          ? '\nPara copiar o editar el docx usá docx_copy (copia exacta, mismo formato): `replace: [{from, to, format?}]` cambia texto —`from` tal cual figura arriba, puede cruzar párrafos con \\n; `to: ""` borra—, `insert: [{after, text, format?}]` agrega párrafos después de un texto y `append` al final. No rearmes el documento con file_create si pide una copia o un cambio. Si el `__texto__` del markdown de arriba es una negrita real del original, en file_create va como run `bold: true`, no como `**`. Copiá el texto tal cual, sin reescribirlo ni corregirlo.'
           : file.mediaType === FILE_MEDIA_TYPES.xlsx
-            ? '\nPara copiar el xlsx usá xlsx_copy (copia exacta, mismas hojas y formato; podés agregar filas al final de la primera hoja con `append`). No rearmes la planilla con file_create si solo pide una copia o un agregado al final.'
+            ? '\nPara copiar o editar el xlsx usá xlsx_copy (copia exacta, mismas hojas y formato): `replace: [{from, to}]` cambia el texto de una celda y `append` agrega filas al final de la primera hoja. No rearmes la planilla con file_create si solo pide una copia o un cambio.'
             : '',
       ].join('');
       parts.push(`Archivo adjunto «${file.name}» (${file.mediaType}):\n${text || '(sin texto extraíble)'}${styleNote}`);

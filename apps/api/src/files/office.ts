@@ -348,12 +348,82 @@ function renderPdf(content: FileContent): Promise<Buffer> {
   });
 }
 
-/** Un reemplazo de texto dentro de un párrafo del DOCX. */
-export type DocxReplace = { from: string; to: string };
+/** Formato de un tramo de texto DOCX. */
+export type DocxRunFormat = { bold?: boolean; italic?: boolean; color?: string; fontSizePt?: number };
+
+/**
+ * Reemplazo de texto: `from` puede cruzar párrafos (unidos con \n) y `format` le cambia
+ * el formato (negrita, tamaño, color) al run donde cae `to`.
+ */
+export type DocxReplace = { from: string; to: string; format?: DocxRunFormat };
+
+/** Párrafo nuevo que se inserta después del párrafo que contiene `after`. */
+export type DocxInsert = { after: string; text: string; format?: DocxRunFormat };
 
 const xmlDecode = (text: string) => text
   .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 const xmlEncode = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Propiedades de run (`<w:rPr>`) que corresponden a `f`. */
+const runProps = (f?: DocxRunFormat): string => [
+  ...(f?.bold === true ? ['<w:b/>'] : f?.bold === false ? ['<w:b w:val="0"/>'] : []),
+  ...(f?.italic === true ? ['<w:i/>'] : f?.italic === false ? ['<w:i w:val="0"/>'] : []),
+  ...(f?.color && HEX_COLOR.test(f.color) ? [`<w:color w:val="${f.color}"/>`] : []),
+  ...(f?.fontSizePt && positive(f.fontSizePt, 400) ? [`<w:sz w:val="${Math.round(f.fontSizePt * 2)}"/>`] : []),
+].join('');
+
+/** Un párrafo DOCX nuevo (un solo run, con el formato pedido). */
+const paragraphXml = (text: string, f?: DocxRunFormat): string => {
+  const props = runProps(f);
+  return `<w:p><w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}<w:t xml:space="preserve">${xmlEncode(text)}</w:t></w:r></w:p>`;
+};
+
+/** Aplica `f` al run: pisa/agrega esas propiedades en su `<w:rPr>` y conserva el resto. */
+function formatRun(run: string, f: DocxRunFormat): string {
+  const props = runProps(f);
+  if (!props) return run;
+  const open = /^<w:r(?:\s[^>]*)?>/.exec(run)?.[0] ?? '<w:r>';
+  const rest = run.slice(open.length);
+  const rPr = /^<w:rPr(?:\s[^>]*)?>[\s\S]*?<\/w:rPr>/.exec(rest)?.[0] ?? '';
+  const inner = rPr.replace(/^<w:rPr[^>]*>/, '').replace(/<\/w:rPr>$/, '')
+    .replace(/<w:(?:b|bCs|i|iCs|color|sz|szCs)\b[^>]*\/>/g, '');
+  // w:rFonts va primero en el schema: se conserva antes de las propiedades nuevas.
+  const fonts = /^<w:rFonts\b[^>]*\/>/.exec(inner)?.[0] ?? '';
+  return open + `<w:rPr>${fonts}${props}${inner.slice(fonts.length)}</w:rPr>` + rest.slice(rPr.length);
+}
+
+/** Texto plano de un párrafo DOCX (sus `<w:t>` concatenados). */
+const blockText = (block: string): string =>
+  [...block.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m => xmlDecode(m[1])).join('');
+
+/** Reescribe el texto de un párrafo en un solo run, conservando el `pPr` y el `rPr` del primero. */
+function setBlockText(block: string, text: string, format?: DocxRunFormat): string {
+  const open = /^<w:p[^>]*>/.exec(block)?.[0] ?? '<w:p>';
+  const rest = block.slice(open.length);
+  const pPr = /^<w:pPr[\s\S]*?<\/w:pPr>/.exec(rest)?.[0] ?? '';
+  const firstRun = /<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/.exec(block)?.[0] ?? '';
+  const runOpen = /^<w:r(?:\s[^>]*)?>/.exec(firstRun)?.[0] ?? '<w:r>';
+  const rPr = /^<w:rPr[\s\S]*?<\/w:rPr>/.exec(firstRun.slice(runOpen.length))?.[0] ?? '';
+  let run = `${runOpen}${rPr}<w:t xml:space="preserve">${xmlEncode(text)}</w:t></w:r>`;
+  if (format) run = formatRun(run, format);
+  return `${open}${pPr}${run}</w:p>`;
+}
+
+/** Aplica `format` a los runs que contienen los `<w:t>` indicados. */
+function formatParts(xml: string, targets: Array<{ part: number; format: DocxRunFormat }>): string {
+  const byPart = new Map<number, DocxRunFormat>();
+  for (const { part, format } of targets) byPart.set(part, format);
+  let index = 0;
+  return xml.replace(/<w:r(?:\s[^>]*)?>[\s\S]*?<\/w:r>/g, (run) => {
+    const count = [...run.matchAll(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>/g)].length;
+    let formatted = run;
+    for (let k = 0; k < count; k++, index++) {
+      const format = byPart.get(index);
+      if (format) formatted = formatRun(formatted, format);
+    }
+    return formatted;
+  });
+}
 
 /**
  * Reemplaza texto dentro de un párrafo aunque Word lo haya partido en varios runs
@@ -365,7 +435,8 @@ function replaceInRuns(paragraphXml: string, pairs: DocxReplace[]): { xml: strin
   for (const match of paragraphXml.matchAll(re)) parts.push(xmlDecode(match[2]));
   if (parts.length === 0) return { xml: paragraphXml, count: 0 };
   let count = 0;
-  for (const { from, to } of pairs) {
+  const targets: Array<{ part: number; format: DocxRunFormat }> = [];
+  for (const { from, to, format } of pairs) {
     if (!from) continue;
     let searchFrom = 0;
     for (;;) {
@@ -375,6 +446,7 @@ function replaceInRuns(paragraphXml: string, pairs: DocxReplace[]): { xml: strin
       const end = at + from.length;
       let pos = 0;
       let placed = false;
+      let placedPart = 0;
       for (let i = 0; i < parts.length; i++) {
         const start = pos;
         const stop = pos + parts[i].length;
@@ -383,57 +455,129 @@ function replaceInRuns(paragraphXml: string, pairs: DocxReplace[]): { xml: strin
         const a = Math.max(at, start) - start;
         const b = Math.min(end, stop) - start;
         parts[i] = parts[i].slice(0, a) + (placed ? '' : to) + parts[i].slice(b);
+        if (!placed) placedPart = i;
         placed = true;
       }
+      if (format) targets.push({ part: placedPart, format });
       count++;
       searchFrom = at + to.length;
     }
   }
   if (count === 0) return { xml: paragraphXml, count: 0 };
   let i = 0;
-  const out = paragraphXml.replace(re, (_full, head: string, _inner: string, tail: string) =>
+  let out = paragraphXml.replace(re, (_full, head: string, _inner: string, tail: string) =>
     `${head}${xmlEncode(parts[i++] ?? '')}${tail}`);
+  if (targets.length > 0) out = formatParts(out, targets);
+  return { xml: out, count };
+}
+
+/** Reemplaza en los `<t>` de un XML de XLSX (texto de celdas y sharedStrings). */
+function replaceInTextNodes(xml: string, pairs: DocxReplace[]): { xml: string; count: number } {
+  let count = 0;
+  const out = xml.replace(/(<t(?:\s[^>]*)?>)([\s\S]*?)(<\/t>)/g, (full, head: string, inner: string, tail: string) => {
+    const original = xmlDecode(inner);
+    let text = original;
+    for (const { from, to } of pairs) {
+      if (!from) continue;
+      let index = 0;
+      for (;;) {
+        const at = text.indexOf(from, index);
+        if (at === -1) break;
+        text = text.slice(0, at) + to + text.slice(at + from.length);
+        index = at + to.length;
+        count++;
+      }
+    }
+    return text === original ? full : `${head}${xmlEncode(text)}${tail}`;
+  });
   return { xml: out, count };
 }
 
 /**
- * Copia un DOCX tal cual (mismo document.xml, mismas tablas, estilos y runs), aplica
- * `replace` (texto buscado dentro de un párrafo) y agrega los párrafos de `append` al final.
- * Reemplaza regenerar el documento a mano.
+ * Copia un DOCX tal cual (mismo document.xml, mismas tablas, estilos y runs), aplica `replace`
+ * (texto que puede cruzar párrafos; `to` vacío borra el párrafo), inserta párrafos con `insert`
+ * y agrega párrafos al final con `append`. Reemplaza regenerar el documento a mano.
  */
-export function copyDocx(data: Uint8Array, append: string[] = [], replace: DocxReplace[] = []): { data: Buffer; replaced: number } {
+export function copyDocx(
+  data: Uint8Array,
+  append: string[] = [],
+  replace: DocxReplace[] = [],
+  insert: DocxInsert[] = [],
+): { data: Buffer; replaced: number; inserted: number } {
   const zip = unzipSync(data);
   const docXml = zip['word/document.xml'];
   if (!docXml) throw new Error('El archivo adjunto no es un DOCX válido: falta word/document.xml.');
   const xml = Buffer.from(docXml).toString('utf8');
-  const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const extra = append
-    .filter(line => line !== '')
-    .map(text => `<w:p><w:r><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`)
-    .join('');
-  if (!extra && replace.length === 0) return { data: Buffer.from(data), replaced: 0 };
-  // Los párrafos nuevos van antes de sectPr, que cierra el body.
-  const body = extra ? /(<w:sectPr[\s\S]*?<\/w:sectPr>)?<\/w:body>/.exec(xml) : null;
-  if (extra && !body) throw new Error('El DOCX no tiene w:body: no se puede agregar contenido.');
-  let withExtra = xml;
+  const lines = append.filter(line => line !== '');
+  const extra = lines.map(text => paragraphXml(text)).join('');
+  if (!extra && replace.length === 0 && insert.length === 0) return { data: Buffer.from(data), replaced: 0, inserted: 0 };
+  const paraRe = /<w:p[\s>][\s\S]*?<\/w:p>/g;
+  const blocks = [...xml.matchAll(paraRe)].map(match => match[0]);
   let replaced = 0;
-  if (replace.length > 0) {
-    withExtra = xml.replace(/<w:p[\s>][\s\S]*?<\/w:p>/g, (block) => {
-      const result = replaceInRuns(block, replace);
-      replaced += result.count;
-      return result.xml;
-    });
+  let inserted = 0;
+  for (const pair of replace) {
+    if (!pair.from) continue;
+    let searchFrom = 0;
+    for (;;) {
+      const texts = blocks.map(blockText);
+      const joined = texts.join('\n');
+      const at = joined.indexOf(pair.from, searchFrom);
+      if (at === -1) break;
+      const end = at + pair.from.length;
+      const starts: number[] = [];
+      let pos = 0;
+      for (const text of texts) {
+        starts.push(pos);
+        pos += text.length + 1;
+      }
+      let from = 0;
+      while (from + 1 < texts.length && starts[from + 1] <= at) from++;
+      let to = from;
+      while (to + 1 < texts.length && starts[to + 1] < end) to++;
+      if (from === to) {
+        const result = replaceInRuns(blocks[from], [pair]);
+        blocks[from] = result.xml;
+        replaced += result.count;
+        // Dejar el párrafo vacío es borrarlo.
+        if (result.count > 0 && blockText(blocks[from]) === '') blocks[from] = '';
+      } else {
+        const a = at - starts[from];
+        const b = end - starts[to];
+        blocks[from] = setBlockText(blocks[from], texts[from].slice(0, a) + pair.to + texts[to].slice(b), pair.format);
+        for (let k = from + 1; k <= to; k++) blocks[k] = '';
+        replaced++;
+      }
+      searchFrom = at + pair.to.length;
+    }
   }
-  if (extra) withExtra = withExtra.replace(body![0], `${extra}${body![0]}`);
-  if (withExtra === xml) return { data: Buffer.from(data), replaced: 0 };
-  const out = { ...zip, 'word/document.xml': new TextEncoder().encode(withExtra) };
-  return { data: Buffer.from(zipSync(out)), replaced };
+  const extras = new Map<number, string>();
+  for (const item of insert) {
+    if (!item.text) continue;
+    const index = blocks.findIndex(block => block !== '' && blockText(block).includes(item.after));
+    if (index === -1) continue;
+    extras.set(index, `${extras.get(index) ?? ''}${paragraphXml(item.text, item.format)}`);
+    inserted++;
+  }
+  let index = 0;
+  let updated = xml.replace(paraRe, () => `${blocks[index]}${extras.get(index++) ?? ''}`);
+  // Los párrafos de `append` van antes de sectPr, que cierra el body.
+  if (extra) {
+    const body = /(<w:sectPr[\s\S]*?<\/w:sectPr>)?<\/w:body>/.exec(updated);
+    if (!body) throw new Error('El DOCX no tiene w:body: no se puede agregar contenido.');
+    updated = updated.replace(body[0], `${extra}${body[0]}`);
+  }
+  if (updated === xml) return { data: Buffer.from(data), replaced, inserted };
+  const out = { ...zip, 'word/document.xml': new TextEncoder().encode(updated) };
+  return { data: Buffer.from(zipSync(out)), replaced, inserted };
 }
 
-/** Copia un XLSX tal cual (mismo zip, mismos estilos y fórmulas) y agrega filas al final de la primera hoja. */
-export function copyXlsx(data: Uint8Array, append: string[] = []): Buffer {
+/**
+ * Copia un XLSX tal cual (mismo zip, mismos estilos y fórmulas), reemplaza texto en las
+ * celdas y agrega filas al final de la primera hoja.
+ */
+export function copyXlsx(data: Uint8Array, append: string[] = [], replace: DocxReplace[] = []): { data: Buffer; replaced: number } {
   const rows = append.filter(line => line !== '');
-  if (rows.length === 0) return Buffer.from(data);
+  if (rows.length === 0 && replace.length === 0) return { data: Buffer.from(data), replaced: 0 };
   const zip = unzipSync(data);
   const read = (path: string) => (zip[path] ? Buffer.from(zip[path]).toString('utf8') : '');
   const id = /<sheet [^>]*r:id="([^"]+)"/.exec(read('xl/workbook.xml'))?.[1];
@@ -445,20 +589,30 @@ export function copyXlsx(data: Uint8Array, append: string[] = []): Buffer {
   const sheetPath = target ? (target.startsWith('/') ? target.slice(1) : `xl/${target}`) : 'xl/worksheets/sheet1.xml';
   const sheet = read(sheetPath);
   if (!sheet) throw new Error('El archivo adjunto no es un XLSX válido: no se encontró la primera hoja.');
-  const esc = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const col = (i: number) => (i < 26 ? String.fromCharCode(65 + i) : `${String.fromCharCode(65 + Math.floor(i / 26) - 1)}${String.fromCharCode(65 + (i % 26))}`);
   const lastRow = Number([...sheet.matchAll(/<row r="(\d+)"/g)].pop()?.[1] ?? 0);
-  const extra = rows.map((line, i) => {
+  const added = rows.map((line, i) => {
     const r = lastRow + 1 + i;
     const cells = line.split(/\t|,/).map(cell => cell.trim())
-      .map((text, c) => `<c r="${col(c)}${r}" t="inlineStr"><is><t xml:space="preserve">${esc(text)}</t></is></c>`)
+      .map((text, c) => `<c r="${col(c)}${r}" t="inlineStr"><is><t xml:space="preserve">${xmlEncode(text)}</t></is></c>`)
       .join('');
     return `<row r="${r}">${cells}</row>`;
   }).join('');
   // El rango <dimension> queda desactualizado: se lo quita y Excel lo recalcula al abrir.
-  const withExtra = sheet.replace(/<dimension[^>]*\/>/, '').replace('</sheetData>', `${extra}</sheetData>`);
+  let withExtra = sheet;
+  let replaced = 0;
+  if (replace.length > 0) {
+    const fromSheet = replaceInTextNodes(withExtra, replace);
+    withExtra = fromSheet.xml;
+    replaced += fromSheet.count;
+    const shared = replaceInTextNodes(read('xl/sharedStrings.xml'), replace);
+    replaced += shared.count;
+    if (shared.count > 0) zip['xl/sharedStrings.xml'] = new TextEncoder().encode(shared.xml);
+  }
+  if (added) withExtra = withExtra.replace(/<dimension[^>]*\/>/, '').replace('</sheetData>', `${added}</sheetData>`);
+  if (withExtra === sheet && replaced === 0) return { data: Buffer.from(data), replaced: 0 };
   const out = { ...zip, [sheetPath]: new TextEncoder().encode(withExtra) };
-  return Buffer.from(zipSync(out));
+  return { data: Buffer.from(zipSync(out)), replaced };
 }
 
 /** Lee el estilo de un DOCX para poder reconstruirlo con el mismo aspecto. */
