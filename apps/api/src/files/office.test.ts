@@ -168,6 +168,16 @@ test('formatDocxStyleList devuelve una línea por estilo legible para el modelo'
   assert.ok(text.split('\n').length === list.length, 'una línea por estilo');
 });
 
+test('docx_styles_list sólo lista los estilos que el documento usa', async () => {
+  const { data } = await renderFile({
+    format: 'docx', filename: 'cv', lines: [],
+    styles: [{ id: 'Seccion', name: 'Sección', bold: true, borderBottom: true }],
+    paragraphs: [{ text: 'PERFIL PROFESIONAL', style: 'Seccion' }, { text: 'Texto normal' }],
+  });
+  const ids = extractDocxStyleList(new Uint8Array(data)).map(style => style.id);
+  assert.deepEqual(ids, ['Seccion'], 'no lista Heading1..6 ni Title de fábrica');
+});
+
 test('pdf se genera y extractFileText recupera el texto', async () => {
   const { data, mediaType, filename } = await renderFile({
     format: 'pdf',

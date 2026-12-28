@@ -250,7 +250,10 @@ export async function prepareTurnContext(params: {
       const styleNote = [
         style ? `\nEstilo del documento (pasalo como "style" si regenerás un docx): ${JSON.stringify(style)}` : '',
         styleList?.length
-          ? `\nEstilos de párrafo del documento (usá su id en paragraphs[].style; podés cambiarlos en styles):\n${formatDocxStyleList(styleList)}`
+          ? `\nEstilos de párrafo que usa el documento (usá su id en paragraphs[].style; podés cambiarlos en styles):\n${formatDocxStyleList(styleList)}`
+          : '',
+        file.mediaType === FILE_MEDIA_TYPES.docx
+          ? '\nPara copiar el docx: el `__texto__` del markdown de arriba es una negrita real del original (va como run `bold: true`, no como `**`). Copiá el texto tal cual, sin reescribirlo ni corregirlo.'
           : '',
       ].join('');
       parts.push(`Archivo adjunto «${file.name}» (${file.mediaType}):\n${text || '(sin texto extraíble)'}${styleNote}`);
