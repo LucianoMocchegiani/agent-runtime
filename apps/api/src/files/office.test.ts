@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractDocxStyle, extractFileText, renderFile, FILE_MEDIA_TYPES } from './office.js';
+import ExcelJS from 'exceljs';
+import { unzipSync } from 'fflate';
+import { extractDocxStyle, extractFileText, renderFile, sanitizeFileStyle, FILE_MEDIA_TYPES } from './office.js';
 
 test('renderFile genera xlsx y extractFileText recupera el texto', async () => {
   const { data, mediaType, filename } = await renderFile({
@@ -59,6 +61,36 @@ test('docx conserva fuente, tamaño, alineación y página de ida y vuelta', asy
   assert.deepEqual(back.margin, style.margin);
   // el texto sigue saliendo bien al regenerar con el estilo
   assert.match(await extractFileText(new Uint8Array(data), mediaType), /Hola/);
+});
+
+test('docx aplica y lee color de texto y de título (modelo puede cambiar uno solo)', async () => {
+  const { data } = await renderFile({
+    format: 'docx', filename: 'cv',
+    lines: ['# Experiencia', 'Texto normal'],
+    style: { color: '333333', headingColor: '1F4E79', headingSizePt: 16 },
+  });
+  const back = extractDocxStyle(new Uint8Array(data));
+  assert.equal(back.color, '333333');
+  assert.equal(back.headingColor, '1F4E79');
+  assert.equal(back.headingSizePt, 16);
+  // el XML del docx lleva el color del run y el del estilo Heading1
+  const zip = unzipSync(new Uint8Array(data), { filter: f => f.name === 'word/document.xml' || f.name === 'word/styles.xml' });
+  assert.ok(Buffer.from(zip['word/document.xml']).toString('utf8').includes('333333'));
+  assert.ok(Buffer.from(zip['word/styles.xml']).toString('utf8').includes('1F4E79'));
+});
+
+test('xlsx pinta la cabecera y un color inválido se descarta', async () => {
+  const { data } = await renderFile({
+    format: 'xlsx', filename: 'caja',
+    lines: ['Concepto,Importe', 'Alquiler,100000'],
+    style: { headerFill: 'D9E1F2', color: 'nope' },
+  });
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(data as unknown as ArrayBuffer);
+  const cell = wb.getWorksheet('Hoja1')!.getCell('A1');
+  assert.equal(cell.fill && (cell.fill as { fgColor?: { argb?: string } }).fgColor?.argb, 'FFD9E1F2');
+  assert.ok((cell.font as { bold?: boolean }).bold);
+  assert.equal(sanitizeFileStyle({ color: 'nope' })?.color, undefined);
 });
 
 test('extractDocxStyle ignora valores fuera de rango y un docx sin estilo no rompe', async () => {
