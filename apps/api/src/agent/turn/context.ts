@@ -12,7 +12,7 @@ import {
   selectModelContext,
   shrinkToolContent,
 } from '../window/index.js';
-import { extractFileText, extractDocxStyle, extractDocxStyleList, FILE_MEDIA_TYPES } from '../../files/office.js';
+import { extractFileText, extractDocxStyle, extractDocxStyleList, formatDocxStyleList, FILE_MEDIA_TYPES } from '../../files/office.js';
 
 /** Imagen temporal recibida para el turno; sus bytes no se persisten en Memory. */
 export type IncomingImage = { data: Uint8Array; mediaType: string };
@@ -250,7 +250,7 @@ export async function prepareTurnContext(params: {
       const styleNote = [
         style ? `\nEstilo del documento (pasalo como "style" si regenerás un docx): ${JSON.stringify(style)}` : '',
         styleList?.length
-          ? `\nEstilos de párrafo del documento (usá su id en paragraphs[].style; podés cambiarlos en styles): ${JSON.stringify(styleList.slice(0, 40))}`
+          ? `\nEstilos de párrafo del documento (usá su id en paragraphs[].style; podés cambiarlos en styles):\n${formatDocxStyleList(styleList)}`
           : '',
       ].join('');
       parts.push(`Archivo adjunto «${file.name}» (${file.mediaType}):\n${text || '(sin texto extraíble)'}${styleNote}`);

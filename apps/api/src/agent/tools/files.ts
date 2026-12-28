@@ -3,6 +3,7 @@ import {
   FILE_FORMATS,
   FILE_MEDIA_TYPES,
   extractDocxStyleList,
+  formatDocxStyleList,
   renderFile,
   type DocxParagraph,
   type DocxStyleDef,
@@ -34,7 +35,7 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
   return {
     docx_styles_list: tool({
       description:
-        'Lista los estilos de párrafo de un DOCX adjunto con sus propiedades efectivas (id, nombre, fuente, tamaño, color, negrita, alineación, espaciado, borde inferior). Usala antes de regenerar o cambiar un DOCX para ver qué estilos tiene y cuáles podés reusar o pisar con `file_create`.',
+        'Lista los estilos de párrafo de un DOCX adjunto (id, nombre y fuente, tamaño, color, negrita, alineación, espaciado, borde). Una línea por estilo. Usala para ver qué ids podés aplicar en paragraphs[].style o pisar en styles[]. Ya tenés esta lista resumida en el mensaje del adjunto; no hace falta llamarla si no cambió nada.',
       inputSchema: jsonSchema<{ file?: string }>({
         type: 'object',
         properties: {
@@ -45,15 +46,24 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
       execute: async ({ file }) => {
         const target = file ? docxFiles.find(f => f.name === file) : docxFiles[0];
         if (!target) {
-          return { error: `No hay un DOCX adjunto con ese nombre. Disponibles: ${docxNames.join(', ') || '(ninguno)'}` };
+          const names = docxNames.join(', ') || '(ninguno)';
+          return { content: [{ type: 'text' as const, text: `No hay un DOCX adjunto con ese nombre. Disponibles: ${names}. No hay estilos para listar.` }] };
         }
-        return { file: target.name, styles: extractDocxStyleList(target.data) };
+        const styles = extractDocxStyleList(target.data);
+        return {
+          content: [{
+            type: 'text' as const,
+            text: styles.length
+              ? `Estilos de párrafo de «${target.name}» (id: propiedades):\n${formatDocxStyleList(styles)}`
+              : `«${target.name}» no tiene estilos de párrafo con formato propio.`,
+          }],
+        };
       },
     }),
 
     file_create: tool({
       description:
-        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas). En DOCX podés usar `paragraphs` en lugar de `lines` para dar formato por tramo (`runs` con negrita/itálica/color/fuente/tamaño), alinear cada párrafo y aplicar un `style` por id (p. ej. "Heading1"). Con `styles` definís o pisás estilos de párrafo por id (incluye espaciado y borde inferior).',
+        'Genera un archivo XLSX, DOCX o PDF con el contenido indicado y lo devuelve para descargar. Usala cuando el usuario pida crear o exportar una planilla, un documento o un PDF. Llamala UNA vez por archivo: devuelve el archivo completo; si ya te devolvió un archivo en este turno no la repitas, avisá al usuario que está listo. Si el usuario pide devolver un archivo adjunto con un cambio, copiá su texto tal cual (no lo reescribas ni corrijas) y aplicá sólo el cambio pedido. Cada elemento de `lines` es una fila (en XLSX las celdas se separan con tabulaciones o comas). En DOCX usá `paragraphs` (no `lines`) cuando necesites formato: `runs` con negrita/itálica/color/fuente/tamaño, `alignment` por párrafo y `style` por id (p. ej. "Heading1" o un id de la lista de estilos del adjunto; no inventes ids que no estén en esa lista). Con `styles` definís o pisás estilos de párrafo por id (fuente, color, negrita, espaciado, borde inferior).',
       inputSchema: jsonSchema<{
         format: FileFormat;
         filename: string;
@@ -158,7 +168,7 @@ export function buildFileTools({ files = [] }: AgentToolContext = {} as AgentToo
         const file = (output as { content?: Array<{ filename?: string; mediaType?: string }> }).content?.[0];
         return {
           type: 'text' as const,
-          value: `Archivo generado y disponible para descargar: ${file?.filename ?? 'archivo'} (${file?.mediaType ?? 'application/octet-stream'}). Vos no podés leerlo; si el usuario quisiera leerlo, pedile que lo adjunte.`,
+          value: `Archivo generado y disponible para descargar: ${file?.filename ?? 'archivo'} (${file?.mediaType ?? 'application/octet-stream'}). Ya está listo: no vuelvas a llamar file_create para el mismo archivo. Vos no podés leerlo; si el usuario quisiera leerlo, pedile que lo adjunte.`,
         };
       },
     }),
