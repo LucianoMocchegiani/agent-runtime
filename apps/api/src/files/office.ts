@@ -191,11 +191,15 @@ export async function renderFile(content: FileContent): Promise<{ data: Buffer; 
     if (content.title) {
       children.push(new Paragraph({ text: content.title, heading: HeadingLevel.HEADING_1 }));
     }
-    const paragraphs = Array.isArray(content.paragraphs) ? content.paragraphs : undefined;
+    // Un `paragraphs: []` no es contenido: si viene vacío se usa `lines`.
+    const paragraphs = Array.isArray(content.paragraphs) && content.paragraphs.length > 0 ? content.paragraphs : undefined;
     if (paragraphs) {
       for (const paragraph of paragraphs) children.push(docxRichParagraph(paragraph, style));
     } else {
       for (const line of content.lines) children.push(docxParagraph(line, style));
+    }
+    if (children.length === 0) {
+      throw new Error('No hay contenido para el documento: pasá `lines` o `paragraphs`.');
     }
     const styleDefs = sanitizeDocxStyles(content.styles)?.map((def) => ({
       id: def.id,

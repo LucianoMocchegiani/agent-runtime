@@ -156,6 +156,17 @@ test('docx conserva espaciado y borde inferior de los estilos, y alineación por
   assert.match(await extractFileText(new Uint8Array(data), mediaType), /Luciano Mocchegiani/);
 });
 
+test('docx con paragraphs vacío usa lines y sin contenido tira error', async () => {
+  const { data, mediaType } = await renderFile({
+    format: 'docx', filename: 'cv', lines: ['Hola'], paragraphs: [],
+  });
+  assert.match(await extractFileText(new Uint8Array(data), mediaType), /Hola/);
+  await assert.rejects(
+    () => renderFile({ format: 'docx', filename: 'cv', lines: [], paragraphs: [] }),
+    /No hay contenido/,
+  );
+});
+
 test('formatDocxStyleList devuelve una línea por estilo legible para el modelo', async () => {
   const { data } = await renderFile({
     format: 'docx', filename: 'cv', lines: [],
