@@ -11,7 +11,7 @@ import useChatComposer from './useChatComposer.js';
 import ChatComposer from './ChatComposer.jsx';
 import ToolApprovalPanel from './ToolApprovalPanel.jsx';
 import Icon from './Icon.jsx';
-export default function Chat({ conversationId, isVisible, delegationStatus, onOpenSidebar, onConversationUpdated, onActivityChange, onOpenConversation }) {
+export default function Chat({ conversationId, isVisible, delegationStatus, onOpenSidebar, onConversationUpdated, onActivityChange, onOpenConversation, pendingImage, onPendingImageConsumed }) {
   const [error, setError] = useState(null);
   const {
     conversationTitle,
@@ -100,6 +100,12 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
     pendingImageReads,
     rememberLocalImagePreview,
   });
+
+  useEffect(() => {
+    if (!pendingImage) return;
+    addImageDataUrl(pendingImage.dataUrl, pendingImage.name);
+    onPendingImageConsumed?.();
+  }, [pendingImage, addImageDataUrl, onPendingImageConsumed]);
 
   function canStartEditingMessage(message) {
     return !isLoading && !handsFreeMode && pendingImageReads === 0
