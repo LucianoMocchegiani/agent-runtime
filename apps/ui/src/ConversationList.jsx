@@ -40,7 +40,8 @@ export default function ConversationList({ isSidebarOpen = false, hasActiveChat 
     sentinelRef,
   } = useCursorPagination({
     fetchPage: fetchConversations,
-    resetKey: `${showArchived}:${refreshKey}:${reloadKey}`,
+    resetKey: `${showArchived}`,
+    refreshToken: `${refreshKey}:${reloadKey}`,
     loadErrorMessage: 'No se pudieron cargar las conversaciones.',
     loadMoreErrorMessage: 'No se pudieron cargar más conversaciones.',
     rootMargin: '120px',

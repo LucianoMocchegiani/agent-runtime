@@ -17,6 +17,7 @@ const chatComposerSource = await readFile(new URL('./useChatComposer.js', import
 const chatComposerViewSource = await readFile(new URL('./ChatComposer.jsx', import.meta.url), 'utf8');
 const chatHeaderSource = await readFile(new URL('./ChatHeader.jsx', import.meta.url), 'utf8');
 const imageLibrarySource = await readFile(new URL('./ImageLibrary.jsx', import.meta.url), 'utf8');
+const paginationSource = await readFile(new URL('./useCursorPagination.js', import.meta.url), 'utf8');
 
 test('el chat no muestra un aviso redundante por el estado persistente de delegación', () => {
   assert.doesNotMatch(chatSource, /visibleDelegationStatus|delegation-chat-status|DELEGATION_LABELS/);
@@ -62,6 +63,17 @@ test('la carga, paginación y scroll del historial quedan en su hook', () => {
   assert.match(chatHistorySource, /client\.messages\.list\(conversationId, \{ limit: MESSAGE_PAGE_SIZE, before \}\)/);
   assert.match(chatHistorySource, /container\.scrollTop = top \+ \(container\.scrollHeight - height\)/);
   assert.match(chatHistorySource, /retryHistoryLoad/);
+});
+
+test('recargar el historial no remonta las burbujas ni pierde el scroll del final', () => {
+  assert.match(chatHistorySource, /id: pending\[index\]\.id/);
+  assert.match(chatHistorySource, /container\.scrollHeight < previousHeight && shouldStickToBottomRef\.current/);
+});
+
+test('refrescar la lista de conversaciones no la vacía', () => {
+  assert.match(conversationListSource, /resetKey: `\$\{showArchived\}`/);
+  assert.match(conversationListSource, /refreshToken: `\$\{refreshKey\}:\$\{reloadKey\}`/);
+  assert.match(paginationSource, /current\.filter\(item => !pageIds\.has\(item\.id\)\)/);
 });
 
 test('el envío, el streaming y la cancelación del turno quedan en su hook', () => {
