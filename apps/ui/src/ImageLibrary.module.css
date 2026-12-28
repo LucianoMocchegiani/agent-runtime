@@ -7,8 +7,8 @@
 }
 .intro { max-width: 760px; color: var(--text-muted); line-height: 1.55; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.state { padding: 12px 0; color: var(--text-muted); font-size: 13px; }
-.error { margin-top: 10px; }
+.state { max-width: var(--content-width); margin-inline: auto; padding: 12px 0; color: var(--text-muted); font-size: 13px; }
+.error { max-width: var(--content-width); margin: 10px auto 0; }
 .error button { flex: 0 0 auto; }
 .grid {
   display: grid;
@@ -41,6 +41,7 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+.cellActions { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .link {
   align-self: flex-start;
   padding: 0;
@@ -50,6 +51,7 @@
   cursor: pointer;
   font: inherit;
   font-size: 12px;
+  text-decoration: none;
 }
 .link:hover { text-decoration: underline; }
 .sentinel { width: 100%; height: 1px; pointer-events: none; }

@@ -18,6 +18,7 @@ export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [panel, setPanel] = useState(() => (new URLSearchParams(window.location.search).get('mcp-oauth') ? 'mcp' : null));
   const [identityRevision, setIdentityRevision] = useState(0);
+  const [pendingImage, setPendingImage] = useState(null);
   const [conversationRefreshKey, setConversationRefreshKey] = useState(0);
   const refreshConversations = useCallback(() => setConversationRefreshKey(key => key + 1), []);
   const { delegationByConversation, refreshDelegations } = useDelegationTracking();
@@ -39,6 +40,16 @@ export default function App() {
     }
     setPanel(null);
     setIsSidebarOpen(false);
+  }
+
+  async function useImageFromLibrary(dataUrl, name) {
+    setPendingImage({ dataUrl, name });
+    if (activeConv) {
+      setPanel(null);
+      return;
+    }
+    const conv = await client.conversations.create();
+    selectConversation(conv.id);
   }
 
   function openPanel(name) {
@@ -102,6 +113,8 @@ export default function App() {
               onConversationUpdated={handleConversationUpdated}
               onActivityChange={updateConversationActivity}
               onOpenConversation={selectConversation}
+              pendingImage={id === activeConv ? pendingImage : null}
+              onPendingImageConsumed={() => setPendingImage(null)}
             />
           </div>
         ))}
@@ -115,7 +128,7 @@ export default function App() {
       ) : panel === 'mcp' ? (
         <McpConnections onBack={() => setPanel(null)} />
       ) : panel === 'images' ? (
-        <ImageLibrary onBack={() => setPanel(null)} onOpenConversation={selectConversation} />
+        <ImageLibrary onBack={() => setPanel(null)} onOpenConversation={selectConversation} onUseImage={useImageFromLibrary} />
       ) : !activeConv ? (
         <div className={ChatStyles.emptyState}>
           <div>Seleccioná un chat o creá uno nuevo</div>

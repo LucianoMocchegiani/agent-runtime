@@ -16,6 +16,7 @@ const chatTurnSource = await readFile(new URL('./useChatTurn.js', import.meta.ur
 const chatComposerSource = await readFile(new URL('./useChatComposer.js', import.meta.url), 'utf8');
 const chatComposerViewSource = await readFile(new URL('./ChatComposer.jsx', import.meta.url), 'utf8');
 const chatHeaderSource = await readFile(new URL('./ChatHeader.jsx', import.meta.url), 'utf8');
+const imageLibrarySource = await readFile(new URL('./ImageLibrary.jsx', import.meta.url), 'utf8');
 
 test('el chat no muestra un aviso redundante por el estado persistente de delegación', () => {
   assert.doesNotMatch(chatSource, /visibleDelegationStatus|delegation-chat-status|DELEGATION_LABELS/);
@@ -143,6 +144,14 @@ test('las imágenes de herramientas se pueden reusar como contexto', () => {
   assert.match(toolMessagesSource, /Usar como contexto/);
   assert.match(chatAttachmentsSource, /addImageDataUrl/);
   assert.match(chatMessagesSource, /<ToolImage src=\{imageDataUrl\}/);
+});
+
+test('la biblioteca permite descargar y reusar una imagen como contexto', () => {
+  assert.match(imageLibrarySource, /download=\{imageFileName\(item\.dataUrl, 0\)\}/);
+  assert.match(imageLibrarySource, /onUseImage\(item\.dataUrl, imageFileName\(item\.dataUrl, 0\)\)/);
+  assert.match(appSource, /onUseImage=\{useImageFromLibrary\}/);
+  assert.match(appSource, /pendingImage=\{id === activeConv \? pendingImage : null\}/);
+  assert.match(chatSource, /addImageDataUrl\(pendingImage\.dataUrl, pendingImage\.name\)/);
 });
 
 test('el renderizado de Markdown queda separado de las burbujas y la lista de mensajes', () => {

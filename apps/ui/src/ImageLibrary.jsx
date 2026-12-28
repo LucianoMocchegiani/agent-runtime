@@ -3,8 +3,9 @@ import client from './client.js';
 import useCursorPagination from './useCursorPagination.js';
 import sharedStyles from './admin-memory.module.css';
 import styles from './ImageLibrary.module.css';
+import { imageFileName } from './ToolMessages.jsx';
 
-export default function ImageLibrary({ onBack, onOpenConversation }) {
+export default function ImageLibrary({ onBack, onOpenConversation, onUseImage }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [open, setOpen] = useState(null);
   const fetchImages = useCallback(({ limit, cursor }) => client.images.listPage({
@@ -48,9 +49,15 @@ export default function ImageLibrary({ onBack, onOpenConversation }) {
                 <img src={item.dataUrl} alt={item.prompt || 'Imagen generada'} loading="lazy" />
               </button>
               <p className={styles.caption}>{item.prompt || 'Sin prompt'}</p>
-              {onOpenConversation && (
-                <button type="button" className={styles.link} onClick={() => onOpenConversation(item.conversationId)}>Abrir conversación</button>
-              )}
+              <div className={styles.cellActions}>
+                <a className={styles.link} href={item.dataUrl} download={imageFileName(item.dataUrl, 0)}>Descargar</a>
+                {onUseImage && (
+                  <button type="button" className={styles.link} onClick={() => onUseImage(item.dataUrl, imageFileName(item.dataUrl, 0))}>Usar como contexto</button>
+                )}
+                {onOpenConversation && (
+                  <button type="button" className={styles.link} onClick={() => onOpenConversation(item.conversationId)}>Abrir conversación</button>
+                )}
+              </div>
             </li>
           ))}
         </ul>

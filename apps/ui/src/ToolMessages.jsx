@@ -350,7 +350,7 @@ function DelegationCard({ delegation, onOpenConversation }) {
 
 
 
-function imageFileName(src, index) {
+export function imageFileName(src, index) {
   const match = /^data:image\/([a-z0-9+.-]+);/i.exec(src);
   return `imagen-${index + 1}.${match ? match[1].replace(/^jpeg$/, 'jpg') : 'png'}`;
 }
