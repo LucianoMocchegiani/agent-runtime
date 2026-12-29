@@ -130,6 +130,11 @@ async function processRun(run: TaskRunJob, workerId: string): Promise<void> {
       undefined,
       [],
       profile,
+      { files: (run.attachments ?? []).map((file) => ({
+        name: file.name,
+        mediaType: file.mediaType,
+        data: new Uint8Array(Buffer.from(file.dataUrl.replace(/^data:[^,]*,/, ''), 'base64')),
+      })) },
     );
     await consume(response);
     if (leaseLost || turnLease.signal.aborted) {

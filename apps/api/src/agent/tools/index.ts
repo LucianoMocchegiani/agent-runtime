@@ -1,4 +1,5 @@
 import { type Tool } from 'ai';
+import { withFileReferences } from './attachments.js';
 import { buildConversationTools } from './conversations.js';
 import type { AgentToolContext } from './context.js';
 import { buildDelegationTools } from './delegations.js';
@@ -34,10 +35,11 @@ export function buildAgentTools(
     throw new AgentToolNameConflictError();
   }
 
+  const hasFiles = (context.files ?? []).length > 0;
   const preparedMcpTools = Object.fromEntries(
     Object.entries(mcpTools).map(([name, rawTool]) => {
       if (!context.confirmUserOnlyTools || !userOnlyToolNames.has(name)) {
-        return [name, rawTool];
+        return [name, hasFiles ? withFileReferences(rawTool, context.files) : rawTool];
       }
       const tool = rawTool as Tool & { execute?: (input: unknown) => unknown };
       if (!tool.execute) return [name, tool];

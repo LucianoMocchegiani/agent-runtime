@@ -15,7 +15,7 @@ import {
   occurrenceKey,
   retryDelayMs,
 } from './contracts.js';
-import type { ScheduledTaskRow, ScheduledTaskSummary, TaskRunJob, TaskRunSummary } from './contracts.js';
+import type { FileAttachment, ScheduledTaskRow, ScheduledTaskSummary, TaskRunJob, TaskRunSummary } from './contracts.js';
 
 /** Tarea que el scheduler considera vencida. */
 type DueTask = Pick<
@@ -25,7 +25,7 @@ type DueTask = Pick<
 >;
 
 const toSummaryRow = (row: {
-  id: string; name: string; prompt: string; cron_expression: string; timezone: string;
+  id: string; name: string; prompt: string; attachments: FileAttachment[]; cron_expression: string; timezone: string;
   conversation_id: string; enabled: boolean; concurrency_policy: ScheduledTaskConcurrencyPolicy;
   max_retries: number; run_timeout_sec: number; misfire_policy: ScheduledTaskMisfirePolicy;
   next_run_at: Date | null; created_at: Date; updated_at: Date;
@@ -33,6 +33,7 @@ const toSummaryRow = (row: {
   id: row.id,
   name: row.name,
   prompt: row.prompt,
+  attachments: row.attachments,
   cron_expression: row.cron_expression,
   timezone: row.timezone,
   conversation_id: row.conversation_id,
@@ -53,6 +54,7 @@ export async function insertScheduledTask(input: {
   userId: string;
   name: string;
   prompt: string;
+  attachments: FileAttachment[];
   cronExpression: string;
   timezone: string;
   profileScope: string;
@@ -83,10 +85,11 @@ export async function insertScheduledTask(input: {
     });
     await tx.$executeRaw`
       INSERT INTO runtime.scheduled_tasks
-        (id, user_id, name, prompt, cron_expression, timezone, conversation_id,
+        (id, user_id, name, prompt, attachments, cron_expression, timezone, conversation_id,
          profile_scope, principal, concurrency_policy, max_retries, run_timeout_sec,
          misfire_policy, next_run_at)
       VALUES (${input.id}::uuid, ${input.userId}, ${input.name}, ${input.prompt},
+        ${JSON.stringify(input.attachments)}::jsonb,
         ${input.cronExpression}, ${input.timezone}, ${input.conversationId}::uuid,
         ${input.profileScope}, ${JSON.stringify(input.principal)}::jsonb,
         ${input.concurrencyPolicy}, ${input.maxRetries}, ${input.runTimeoutSec},
@@ -98,14 +101,14 @@ export async function insertScheduledTask(input: {
 /** Lista las tareas del usuario con el estado de su última ejecución. */
 export async function listScheduledTasks(userId: string): Promise<ScheduledTaskSummary[]> {
   const rows = await prisma.$queryRaw<Array<{
-    id: string; name: string; prompt: string; cron_expression: string; timezone: string;
+    id: string; name: string; prompt: string; attachments: FileAttachment[]; cron_expression: string; timezone: string;
     conversation_id: string; enabled: boolean; concurrency_policy: ScheduledTaskConcurrencyPolicy;
     max_retries: number; run_timeout_sec: number; misfire_policy: ScheduledTaskMisfirePolicy;
     next_run_at: Date | null; created_at: Date; updated_at: Date;
     last_status: ScheduledTaskRunStatus | null; last_scheduled_for: Date | null;
     last_finished_at: Date | null; last_error_code: string | null;
   }>>`
-    SELECT t.id::text, t.name, t.prompt, t.cron_expression, t.timezone, t.conversation_id::text,
+    SELECT t.id::text, t.name, t.prompt, t.attachments, t.cron_expression, t.timezone, t.conversation_id::text,
       t.enabled, t.concurrency_policy, t.max_retries, t.run_timeout_sec, t.misfire_policy,
       t.next_run_at, t.created_at, t.updated_at,
       last.status AS last_status, last.scheduled_for AS last_scheduled_for,
@@ -137,14 +140,14 @@ export async function listScheduledTasks(userId: string): Promise<ScheduledTaskS
 /** Obtiene una tarea propia; null si no existe o es de otro usuario. */
 export async function getScheduledTask(taskId: string, userId: string): Promise<ScheduledTaskSummary | null> {
   const rows = await prisma.$queryRaw<Array<{
-    id: string; name: string; prompt: string; cron_expression: string; timezone: string;
+    id: string; name: string; prompt: string; attachments: FileAttachment[]; cron_expression: string; timezone: string;
     conversation_id: string; enabled: boolean; concurrency_policy: ScheduledTaskConcurrencyPolicy;
     max_retries: number; run_timeout_sec: number; misfire_policy: ScheduledTaskMisfirePolicy;
     next_run_at: Date | null; created_at: Date; updated_at: Date;
     last_status: ScheduledTaskRunStatus | null; last_scheduled_for: Date | null;
     last_finished_at: Date | null; last_error_code: string | null;
   }>>`
-    SELECT t.id::text, t.name, t.prompt, t.cron_expression, t.timezone, t.conversation_id::text,
+    SELECT t.id::text, t.name, t.prompt, t.attachments, t.cron_expression, t.timezone, t.conversation_id::text,
       t.enabled, t.concurrency_policy, t.max_retries, t.run_timeout_sec, t.misfire_policy,
       t.next_run_at, t.created_at, t.updated_at,
       last.status AS last_status, last.scheduled_for AS last_scheduled_for,
@@ -178,6 +181,7 @@ export async function getScheduledTask(taskId: string, userId: string): Promise<
 export async function updateScheduledTask(taskId: string, userId: string, patch: {
   name?: string;
   prompt?: string;
+  attachments?: FileAttachment[];
   cron_expression?: string;
   timezone?: string;
   enabled?: boolean;
@@ -209,6 +213,7 @@ export async function updateScheduledTask(taskId: string, userId: string, patch:
       UPDATE runtime.scheduled_tasks SET
         name = COALESCE(${patch.name ?? null}::text, name),
         prompt = COALESCE(${patch.prompt ?? null}::text, prompt),
+        attachments = COALESCE(${patch.attachments ? JSON.stringify(patch.attachments) : null}::jsonb, attachments),
         cron_expression = COALESCE(${patch.cron_expression ?? null}::text, cron_expression),
         timezone = COALESCE(${patch.timezone ?? null}::text, timezone),
         enabled = COALESCE(${patch.enabled ?? null}::boolean, enabled),
@@ -385,7 +390,7 @@ export async function claimTaskRun(workerId: string, leaseMs: number): Promise<T
       FROM candidate, runtime.scheduled_tasks AS task
       WHERE run.id = candidate.id AND task.id = run.task_id
       RETURNING run.id::text, run.task_id::text, run.conversation_id::text,
-        run.scheduled_for, run.attempt, task.prompt, task.cron_expression, task.timezone,
+        run.scheduled_for, run.attempt, task.prompt, task.attachments, task.cron_expression, task.timezone,
         task.profile_scope, task.principal, task.max_retries, task.run_timeout_sec,
         task.concurrency_policy
     `;

@@ -32,6 +32,7 @@ test('enqueue es idempotente, claim es exclusivo y la tarea se aísla por dueño
       userId,
       name: 'Caso testigo',
       prompt: 'resumí lo importante',
+      attachments: [],
       cronExpression: '0 */4 * * 1-5',
       timezone: TZ,
       profileScope: 'user-anon',

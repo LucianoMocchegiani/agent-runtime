@@ -80,6 +80,7 @@ export type ScheduledTask = {
   id: string;
   name: string;
   prompt: string;
+  attachments: Array<{ name: string; mediaType: string; dataUrl: string }>;
   cron_expression: string;
   timezone: string;
   conversation_id: string;
@@ -110,6 +111,8 @@ export type ScheduledTaskRun = {
 export type ScheduledTaskInput = {
   name?: string;
   prompt?: string;
+  /** Archivos {name, mediaType, dataUrl} que se adjuntan a cada turno de la tarea. */
+  attachments?: Array<{ name: string; mediaType: string; dataUrl: string }>;
   cronExpression?: string;
   timezone?: string;
   agentProfileId?: string;
