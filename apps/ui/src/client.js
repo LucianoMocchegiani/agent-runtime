@@ -39,4 +39,6 @@ const client = createClient({
   getMcpAuth,
 });
 
+export { consumeUiMessageStream } from 'agent-runtime-client/browser';
+
 export default client;

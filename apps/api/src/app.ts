@@ -18,6 +18,7 @@ import { agentProfileListRoutes } from './runtime-config/agent-profile-list-rout
 import { runtimeAdminRoutes } from './runtime-config/runtime-admin-routes.js';
 import { mountUi } from './ui.js';
 import { delegationRoutes } from './delegations/routes.js';
+import { turnRoutes } from './turns/routes.js';
 import { scheduledTaskRoutes } from './scheduled-tasks/routes.js';
 import { voiceRoutes } from './voice/routes.js';
 import { preferenceRoutes } from './preferences/routes.js';
@@ -108,6 +109,7 @@ export function createApp(): Hono<AppEnv> {
   v1.route('/ai-usage', aiUsageRoutes);
   v1.route('/agent-profiles', agentProfileListRoutes);
   v1.route('/delegations', delegationRoutes);
+  v1.route('/turns', turnRoutes);
   v1.route('/scheduled-tasks', scheduledTaskRoutes);
   v1.route('/preferences', preferenceRoutes);
   v1.route('/images', imageRoutes);

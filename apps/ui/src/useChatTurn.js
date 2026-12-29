@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import client from './client.js';
+import client, { consumeUiMessageStream } from './client.js';
 
 export const DELEGATION_ACTIVE_STATUSES = new Set(['queued', 'running']);
 
@@ -39,8 +39,87 @@ export default function useChatTurn({
   const [isLoading, setIsLoading] = useState(false);
   const [activity, setActivity] = useState('idle');
   const abortRef = useRef(null);
+  const turnIdRef = useRef(null);
+
+  /** Handlers del stream, compartidos entre el envío y el reenganche a un turno en curso. */
+  function buildHandlers(assistantKey) {
+    const state = { text: '', failure: '', toolStarts: 0 };
+    const handlers = {
+      onTextDelta: (delta) => {
+        state.text += delta;
+        setActivity('responding');
+        setMessages(prev => {
+          const last = prev[prev.length - 1];
+          if (last?.id === assistantKey) {
+            return [...prev.slice(0, -1), { ...last, content: last.content + delta }];
+          }
+          return [...prev, {
+            id: assistantKey, conversationId, role: 'assistant', pending: true,
+            content: delta, toolName: null, toolArgs: null, toolResult: null,
+            createdAt: new Date().toISOString(),
+          }];
+        });
+      },
+      onToolStart: (id, name) => {
+        state.toolStarts += 1;
+        setActivity('tool');
+        setMessages(prev => [...prev, {
+          id, conversationId, role: 'tool', status: 'running', pending: true,
+          content: '', toolName: name, toolArgs: null, toolResult: null,
+          createdAt: new Date().toISOString(),
+        }]);
+      },
+      onToolDone: (id, name, output) => {
+        setActivity('thinking');
+        setMessages(prev => prev.map(m =>
+          m.id === id ? { ...m, status: 'done', toolName: name, toolResult: output } : m
+        ));
+      },
+      onError: (msg) => {
+        state.failure = msg;
+        setError(msg);
+        setMessages(prev => prev.map(message =>
+          message.role === 'tool' && message.status === 'running'
+            ? { ...message, status: 'error' }
+            : message
+        ));
+      },
+    };
+    return { handlers, state };
+  }
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  // Al abrir el hilo, si quedó un turno corriendo (pestaña cerrada a mitad),
+  // se reengancha al log del turno en vez de mostrar la conversación vacía.
+  useEffect(() => {
+    if (!conversationId || DELEGATION_ACTIVE_STATUSES.has(delegationStatus)) return;
+    const controller = new AbortController();
+    let active = true;
+    (async () => {
+      try {
+        const turnId = await client.turns.active(conversationId);
+        if (!turnId || !active) return;
+        setIsLoading(true);
+        setActivity('thinking');
+        const assistantKey = `assistant-resume-${Date.now()}`;
+        turnIdRef.current = turnId;
+        abortRef.current = controller;
+        const { handlers } = buildHandlers(assistantKey);
+        const body = await client.turns.stream(turnId, controller.signal);
+        await consumeUiMessageStream(body, handlers);
+        if (!active) return;
+        void loadMessages({ preserveHistory: true });
+      } catch (error) {
+        if (active && error.name !== 'AbortError') {
+          void loadMessages({ preserveHistory: true });
+        }
+      } finally {
+        if (active) { setIsLoading(false); setActivity('idle'); }
+      }
+    })();
+    return () => { active = false; controller.abort(); };
+  }, [conversationId, delegationStatus, loadMessages]);
 
   async function handleSubmit(e, submittedText) {
     e?.preventDefault();
@@ -55,10 +134,9 @@ export default function useChatTurn({
       if (!window.confirm(warning)) return;
     }
 
-    let streamFailure = '';
     const turnId = crypto.randomUUID();
+    turnIdRef.current = turnId;
     const startedAt = Date.now();
-    let toolStarts = 0;
     let failureLogged = false;
     const logFailure = (reason, error) => {
       if (failureLogged) return;
@@ -69,8 +147,8 @@ export default function useChatTurn({
         conversationId,
         reason,
         durationMs: Date.now() - startedAt,
-        receivedTextChars: streamedText.length,
-        toolStarts,
+        receivedTextChars: state.text.length,
+        toolStarts: state.toolStarts,
         errorName: typeof error?.name === 'string' ? error.name : undefined,
         errorCode: typeof error?.code === 'string' || typeof error?.code === 'number' ? error.code : undefined,
         causeName: typeof cause?.name === 'string' ? cause.name : undefined,
@@ -114,50 +192,9 @@ export default function useChatTurn({
       }];
     });
 
-    let streamedText = '';
-    const handlers = {
-      onTextDelta: (delta) => {
-        streamedText += delta;
-        setActivity('responding');
-        setMessages(prev => {
-          const last = prev[prev.length - 1];
-          if (last?.id === assistantKey) {
-            return [...prev.slice(0, -1), { ...last, content: last.content + delta }];
-          }
-          return [...prev, {
-            id: assistantKey, conversationId, role: 'assistant', pending: true,
-            content: delta, toolName: null, toolArgs: null, toolResult: null,
-            createdAt: new Date().toISOString(),
-          }];
-        });
-      },
-      onToolStart: (id, name) => {
-        toolStarts += 1;
-        setActivity('tool');
-        setMessages(prev => [...prev, {
-          id, conversationId, role: 'tool', status: 'running', pending: true,
-          content: '', toolName: name, toolArgs: null, toolResult: null,
-          createdAt: new Date().toISOString(),
-        }]);
-      },
-      onToolDone: (id, name, output) => {
-        setActivity('thinking');
-        setMessages(prev => prev.map(m =>
-          m.id === id ? { ...m, status: 'done', toolName: name, toolResult: output } : m
-        ));
-      },
-      onError: (msg) => {
-        streamFailure = msg;
-        setError(msg);
-        setMessages(prev => prev.map(message =>
-          message.role === 'tool' && message.status === 'running'
-            ? { ...message, status: 'error' }
-            : message
-        ));
-      },
-    };
+    const { handlers, state } = buildHandlers(assistantKey);
     const preserveInterruptedText = () => {
-      const content = streamedText.trim();
+      const content = state.text.trim();
       setMessages(prev => {
         const retained = prev.filter(message => message.id !== assistantKey);
         const lastUserIndex = retained.map(message => message.role).lastIndexOf('user');
@@ -190,16 +227,16 @@ export default function useChatTurn({
           images: selectedImages.map(image => image.dataUrl),
           ...(selectedFiles.length ? { files: selectedFiles.map(file => ({ dataUrl: file.dataUrl, mediaType: file.mediaType, name: file.name })) } : {}),
         });
-      if (result === 'ok' && !streamFailure) {
+      if (result === 'ok' && !state.failure) {
         void loadMessages({ preserveHistory: true });
         void refreshConversation().catch(error => setError(error.message));
       } else {
-        logFailure(streamFailure ? 'server-stream-error' : result === 'aborted' ? 'aborted' : 'stream-incomplete');
+        logFailure(state.failure ? 'server-stream-error' : result === 'aborted' ? 'aborted' : 'stream-incomplete');
         const reconciled = await loadMessages({ preserveHistory: true });
         if (!reconciled) setMessages(prev => prev.filter(message => !message.pending));
         preserveInterruptedText();
         setIsHistoryStale(!reconciled);
-        setError(`${streamFailure ? `El asistente informó un error: ${streamFailure}.` : 'El turno se interrumpió.'} ${reconciled ? 'Se actualizó el historial; revisá si quedó una respuesta antes de volver a enviarlo.' : 'No se pudo actualizar el historial; usá «Actualizar historial» antes de volver a enviarlo.'} Las herramientas pueden haber aplicado efectos externos aunque no haya llegado una respuesta.`);
+        setError(`${state.failure ? `El asistente informó un error: ${state.failure}.` : 'El turno se interrumpió.'} ${reconciled ? 'Se actualizó el historial; revisá si quedó una respuesta antes de volver a enviarlo.' : 'No se pudo actualizar el historial; usá «Actualizar historial» antes de volver a enviarlo.'} Las herramientas pueden haber aplicado efectos externos aunque no haya llegado una respuesta.`);
       }
     } catch (error) {
       const wasAborted = error.name === 'AbortError';
@@ -217,9 +254,10 @@ export default function useChatTurn({
           ? { ...message, status: wasAborted ? 'cancelled' : 'error' }
           : message
       ));
-      setError(`${wasAborted ? 'El turno se interrumpió.' : (streamFailure || error.message || 'Falló el envío del mensaje.')} ${reconciled ? 'Se actualizó el historial; revisá si quedó una respuesta antes de volver a enviarlo.' : 'No se pudo actualizar el historial; usá «Actualizar historial» antes de volver a enviarlo.'} Las herramientas pueden haber aplicado efectos externos aunque no haya llegado una respuesta.`);
+      setError(`${wasAborted ? 'El turno se interrumpió.' : (state.failure || error.message || 'Falló el envío del mensaje.')} ${reconciled ? 'Se actualizó el historial; revisá si quedó una respuesta antes de volver a enviarlo.' : 'No se pudo actualizar el historial; usá «Actualizar historial» antes de volver a enviarlo.'} Las herramientas pueden haber aplicado efectos externos aunque no haya llegado una respuesta.`);
     } finally {
       abortRef.current = null;
+      turnIdRef.current = null;
       setIsLoading(false);
       setActivity('idle');
     }
@@ -231,6 +269,9 @@ export default function useChatTurn({
         ? { ...message, status: 'cancelled' }
         : message
     ));
+    // El turno ya no muere con el request: hay que pedirle al server que lo cancele.
+    const turnId = turnIdRef.current;
+    if (turnId) void client.turns.cancel(turnId).catch(() => undefined);
     abortRef.current?.abort();
   }
 

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
 import { acquireConversationTurn } from '../agent/turn/lock.js';
 import { streamAgentTurn } from '../agent/turn/run.js';
+import { createTurnTap } from '../turns/live.js';
 import { getAgentProfile } from '../runtime-config/agent-profiles.js';
 import { canSelectAgentProfile } from '../runtime-config/agent-profile-access.js';
 import { resolveModel } from '../llm/provider.js';
@@ -120,22 +121,34 @@ async function processRun(run: TaskRunJob, workerId: string): Promise<void> {
     }, SCHEDULED_TASK_RENEW_INTERVAL_MS);
     renewTimer.unref?.();
 
-    const response = await streamAgentTurn(
-      run.conversation_id,
-      run.principal,
-      '',
-      run.prompt,
-      model,
-      AbortSignal.any([turnLease.signal, controller.signal]),
-      undefined,
-      [],
-      profile,
-      { files: (run.attachments ?? []).map((file) => ({
-        name: file.name,
-        mediaType: file.mediaType,
-        data: new Uint8Array(Buffer.from(file.dataUrl.replace(/^data:[^,]*,/, ''), 'base64')),
-      })) },
-    );
+    // Igual que en el chat: el run deja un log en vivo que la UI puede seguir desde la conversación.
+    const turnTap = await createTurnTap({
+      turnId: randomUUID(),
+      conversationId: run.conversation_id,
+      userId: run.principal.userId,
+    });
+    let response: Response;
+    try {
+      response = await streamAgentTurn(
+        run.conversation_id,
+        run.principal,
+        '',
+        run.prompt,
+        model,
+        AbortSignal.any([turnTap.signal, turnLease.signal, controller.signal]),
+        undefined,
+        [],
+        profile,
+        { files: (run.attachments ?? []).map((file) => ({
+          name: file.name,
+          mediaType: file.mediaType,
+          data: new Uint8Array(Buffer.from(file.dataUrl.replace(/^data:[^,]*,/, ''), 'base64')),
+        })), tap: turnTap.tap },
+      );
+    } catch (error) {
+      turnTap.close('failed', 'turn_unavailable');
+      throw error;
+    }
     await consume(response);
     if (leaseLost || turnLease.signal.aborted) {
       await finishTaskRun(run.id, workerId, { status: 'failed', errorCode: 'worker_lease_lost' });
