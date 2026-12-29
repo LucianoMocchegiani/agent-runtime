@@ -110,13 +110,15 @@ export function validateRuntimeSettings(value: unknown): RuntimeSettings {
           ? (mcp.oauth.clientId !== undefined || mcp.oauth.clientSecret !== undefined)
           : (typeof mcp.oauth.clientId !== 'string' || !mcp.oauth.clientId.trim()))
         || (mcp.oauth.clientSecret !== undefined && (typeof mcp.oauth.clientSecret !== 'string' || !mcp.oauth.clientSecret.trim()))
-        || (mcp.oauth.scopes !== undefined && (!Array.isArray(mcp.oauth.scopes) || mcp.oauth.scopes.some((scope: unknown) => typeof scope !== 'string')))) {
+        || (mcp.oauth.scopes !== undefined && (!Array.isArray(mcp.oauth.scopes) || mcp.oauth.scopes.some((scope: unknown) => typeof scope !== 'string')))
+        || (mcp.oauth.authorizationParams !== undefined && (!mcp.oauth.authorizationParams || typeof mcp.oauth.authorizationParams !== 'object' || Array.isArray(mcp.oauth.authorizationParams) || Object.values(mcp.oauth.authorizationParams).some((param) => typeof param !== 'string')))) {
         throw new Error('Invalid MCP OAuth client configuration: ' + name);
       }
       mcp.oauth = {
         ...(dynamic ? { registration: 'dynamic' as const } : { clientId: mcp.oauth.clientId.trim() }),
         ...(mcp.oauth.clientSecret ? { clientSecret: mcp.oauth.clientSecret.trim() } : {}),
         scopes: [...new Set((mcp.oauth.scopes ?? []).map((scope: string) => scope.trim()).filter(Boolean))],
+        ...(mcp.oauth.authorizationParams ? { authorizationParams: mcp.oauth.authorizationParams } : {}),
       };
     } else {
       delete mcp.oauth;

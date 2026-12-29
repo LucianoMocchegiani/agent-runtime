@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { McpServerConfig } from '../config.js';
-import { applyOfflineAccessParams, discoverOAuthMetadata, exchangeAuthorizationCode, registerDynamicOAuthClient, type OAuthMetadata } from './oauth-client.js';
+import { applyAuthorizationParams, discoverOAuthMetadata, exchangeAuthorizationCode, registerDynamicOAuthClient, type OAuthMetadata } from './oauth-client.js';
 
 const mcp: McpServerConfig = {
   url: 'https://mcp.example.test/mcp', auth: null, headers: {}, optional: false,
@@ -43,13 +43,13 @@ test('discovers the configured MCP authorization server metadata and exchanges P
   }
 });
 
-test('requests offline access on Google authorization endpoints', () => {
-  const google = applyOfflineAccessParams(new URL('https://accounts.google.com/o/oauth2/v2/auth?client_id=x'));
-  assert.equal(google.searchParams.get('access_type'), 'offline');
-  assert.equal(google.searchParams.get('prompt'), 'consent');
+test('applies authorization params configured per MCP', () => {
+  const url = applyAuthorizationParams(new URL('https://accounts.google.com/o/oauth2/v2/auth?client_id=x'), { access_type: 'offline', prompt: 'consent' });
+  assert.equal(url.searchParams.get('access_type'), 'offline');
+  assert.equal(url.searchParams.get('prompt'), 'consent');
 
-  const other = applyOfflineAccessParams(new URL('https://auth.example.test/authorize?client_id=x'));
-  assert.equal(other.searchParams.get('access_type'), null);
+  const untouched = applyAuthorizationParams(new URL('https://auth.example.test/authorize?client_id=x'));
+  assert.equal(untouched.searchParams.get('access_type'), null);
 });
 
 test('registers a dynamic confidential client with the runtime callback', async () => {

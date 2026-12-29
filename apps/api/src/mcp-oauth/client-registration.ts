@@ -17,6 +17,7 @@ export async function resolveOAuthClient(
       clientId: registered.clientId,
       ...(registered.clientSecret ? { clientSecret: registered.clientSecret } : {}),
       scopes: mcp.oauth.scopes,
+      ...(mcp.oauth.authorizationParams ? { authorizationParams: mcp.oauth.authorizationParams } : {}),
     },
   };
 }

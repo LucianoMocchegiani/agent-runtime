@@ -5,7 +5,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { AppEnv } from '../auth/contracts.js';
 import { getRuntimeSettings } from '../runtime-config/service.js';
 import { createOAuthState, consumeOAuthState, deleteMcpOAuthConnection, getMcpOAuthConnection, saveMcpOAuthConnection } from './persistence.js';
-import { applyOfflineAccessParams, discoverOAuthMetadata, exchangeAuthorizationCode } from './oauth-client.js';
+import { applyAuthorizationParams, discoverOAuthMetadata, exchangeAuthorizationCode } from './oauth-client.js';
 import { resolveOAuthClient } from './client-registration.js';
 
 const CALLBACK_PATH = '/oauth/mcp/callback';
@@ -70,7 +70,7 @@ mcpConnectionRoutes.post('/:name/authorize', async (c) => {
   authorizationUrl.searchParams.set('code_challenge_method', 'S256');
   if (client.scopes.length) authorizationUrl.searchParams.set('scope', client.scopes.join(' '));
   if (metadata.resource) authorizationUrl.searchParams.set('resource', metadata.resource);
-  applyOfflineAccessParams(authorizationUrl);
+  applyAuthorizationParams(authorizationUrl, client.authorizationParams);
   return c.json({ authorizationUrl: authorizationUrl.toString() }, 201);
 });
 
