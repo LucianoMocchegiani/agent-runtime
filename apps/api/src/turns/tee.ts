@@ -46,6 +46,40 @@ export function teeUiStream(
   });
 }
 
+/**
+ * Drena el stream UI Message hasta el final, bloque a bloque.
+ * Lo usan los workers que no necesitan reenviar el stream a nadie.
+ * @throws si la respuesta no es 2xx o el stream trae una parte de error.
+ */
+export async function consumeUiStream(response: Response, onPart: (part: unknown) => void): Promise<void> {
+  if (!response.ok) throw new Error(`turn_http_${response.status}`);
+  if (!response.body) return;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let streamError = false;
+  const tap = (part: unknown) => {
+    if (typeof part === 'object' && part !== null && (part as { type?: unknown }).type === 'error') streamError = true;
+    onPart(part);
+  };
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? '';
+      for (const block of blocks) inspect(block, tap);
+      if (done) {
+        if (buffer) inspect(buffer, tap);
+        break;
+      }
+    }
+    if (streamError) throw new Error('turn_stream_error');
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 function inspect(block: string, onPart: (part: unknown) => void): void {
   const payload = block
     .split(/\r?\n/)
