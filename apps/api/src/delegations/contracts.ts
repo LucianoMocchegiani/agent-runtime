@@ -22,6 +22,12 @@ export type DelegationJob = {
   claimed_by: string | null;
 };
 
+/** Avance en vivo del turno delegado: texto acumulado y herramienta en curso (null si escribe texto). */
+export type DelegationProgress = {
+  text: string;
+  tool: string | null;
+};
+
 /** Evento persistido y transmitido a los clientes de una delegación. */
 export type DelegationEvent = {
   id: string;

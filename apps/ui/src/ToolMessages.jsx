@@ -196,6 +196,13 @@ const DELEGATION_EVENT_LABELS = {
 
 };
 
+function readDelegationProgress(event) {
+  if (event.type !== 'progress') return null;
+  const data = event.data;
+  if (!data || typeof data !== 'object') return null;
+  return { text: typeof data.text === 'string' ? data.text : '', tool: typeof data.tool === 'string' ? data.tool : null };
+}
+
 
 
 function DelegationCard({ delegation, onOpenConversation }) {
@@ -203,6 +210,8 @@ function DelegationCard({ delegation, onOpenConversation }) {
   const [status, setStatus] = useState('queued');
 
   const [events, setEvents] = useState([]);
+
+  const [progress, setProgress] = useState(null);
 
   const [error, setError] = useState(null);
 
@@ -255,6 +264,16 @@ function DelegationCard({ delegation, onOpenConversation }) {
               if (!active) return;
 
               if (event.id) cursor = event.id;
+
+              const nextProgress = readDelegationProgress(event);
+
+              if (nextProgress) {
+
+                setProgress(nextProgress);
+
+                return;
+
+              }
 
               setEvents(current => [...current, event].slice(-8));
 
@@ -330,6 +349,13 @@ function DelegationCard({ delegation, onOpenConversation }) {
 
         </ol>
 
+      )}
+
+      {status === 'running' && progress && (progress.text || progress.tool) && (
+        <div className={ChatStyles.delegationLive} aria-live="polite">
+          {progress.tool && <span className={ChatStyles.delegationTool}><span className={ChatStyles.toolSpinner} />{progress.tool}</span>}
+          {progress.text && <div className={ChatStyles.delegationLiveText}>{progress.text.slice(-2000)}</div>}
+        </div>
       )}
 
       {status === 'completed' && <p className={ChatStyles.delegationNote}>El resultado quedó guardado en la conversación de destino.</p>}

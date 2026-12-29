@@ -38,6 +38,10 @@
 .historyLoading { align-self: center; flex: 0 0 auto; padding: 4px 0; color: var(--text-muted); font-size: 12px; }
 .thinkingSlot { flex: 0 0 42px; min-height: 42px; }
 
+.delegationLive { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; background: var(--assistant-bubble); border-radius: var(--radius); font-size: 13px; }
+.delegationLiveLabel { color: var(--text-muted); font-size: 11px; }
+.delegationLiveText { color: var(--text); font-size: 13px; line-height: 1.45; white-space: pre-wrap; max-height: 220px; overflow-y: auto; overflow-wrap: anywhere; }
+
 @media (max-width: 700px) {
   .messages { padding: 12px 10px; gap: 9px; }
 }

@@ -124,6 +124,7 @@ export default function App() {
               conversationId={id}
               isVisible={!panel && id === activeConv}
               delegationStatus={delegationByConversation[id]?.status}
+              delegationId={delegationByConversation[id]?.id}
               onOpenSidebar={() => setIsSidebarOpen(true)}
               onConversationUpdated={handleConversationUpdated}
               onActivityChange={updateConversationActivity}
