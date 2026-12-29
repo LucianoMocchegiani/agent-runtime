@@ -155,6 +155,14 @@ async function postToken(endpoint: string, body: Record<string, string>, client:
   return data;
 }
 
+/** Google no emite refresh_token sin access_type=offline, y sin prompt=consent no lo reemite al reconectar. */
+export function applyOfflineAccessParams(url: URL): URL {
+  if (url.hostname !== 'accounts.google.com') return url;
+  url.searchParams.set('access_type', 'offline');
+  url.searchParams.set('prompt', 'consent');
+  return url;
+}
+
 export async function exchangeAuthorizationCode(metadata: OAuthMetadata, client: McpOAuthConfig, params: { code: string; redirectUri: string; verifier: string }) {
   const data = await postToken(metadata.tokenEndpoint, {
     grant_type: 'authorization_code', code: params.code, redirect_uri: params.redirectUri, code_verifier: params.verifier,
