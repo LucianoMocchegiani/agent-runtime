@@ -9,6 +9,7 @@ import { createPreferencesApi } from './preferences.js';
 import { createImagesApi } from './images.js';
 import { createFilesApi } from './files.js';
 import { createScheduledTasksApi } from './scheduled-tasks.js';
+import { createTurnsApi } from './turns.js';
 import { createVoiceApi } from './voice.js';
 import type { ClientConfig } from './types.js';
 
@@ -63,6 +64,7 @@ export function createClient(config: ClientConfig) {
     ...catalog,
     delegations: createDelegationsApi(config),
     scheduledTasks: createScheduledTasksApi(config),
+    turns: createTurnsApi(config),
     voice: createVoiceApi(config),
     messages: createMessagesApi(config),
     mcpConnections: createMcpConnectionsApi(config),

@@ -27,6 +27,7 @@ import { acquireConversationTurn } from '../agent/turn/lock.js';
 import { getAgentProfile } from '../runtime-config/agent-profiles.js';
 import { canPrincipalSelectAgentProfile } from '../runtime-config/agent-profile-access.js';
 import { readJsonBody } from '../http/request-body.js';
+import { createTurnTap } from '../turns/live.js';
 import {
   MessageContainsUnstoredAttachmentError,
   MessageEditConflictError,
@@ -101,44 +102,6 @@ function readImages(body: unknown): IncomingImage[] {
   }
   if (record.image === undefined || record.image === null) return [];
   return [parseImage(record.image)];
-}
-
-async function releaseTurnWhenResponseEnds(response: Response, release: () => Promise<void>): Promise<Response> {
-  if (!response.body) {
-    await release();
-    return response;
-  }
-
-  const reader = response.body.getReader();
-  const body = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      try {
-        const { done, value } = await reader.read();
-        if (done) {
-          await release();
-          controller.close();
-        } else {
-          controller.enqueue(value);
-        }
-      } catch (error) {
-        await release().catch((releaseError: unknown) => console.error('No se pudo liberar la reserva del turno.', releaseError));
-        controller.error(error);
-      }
-    },
-    async cancel(reason) {
-      // No dejar que un reader aguas abajo demore la liberación del lease.
-      void reader.cancel(reason).catch((error: unknown) => {
-        console.error('No se pudo cancelar el stream del turno.', error);
-      });
-      await release();
-    },
-  });
-
-  return new Response(body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: response.headers,
-  });
 }
 
 /**
@@ -247,20 +210,28 @@ messageRoutes.post('/:messageId/edit', async (c) => {
     }
 
     const turnId = readTurnId(c.req.header('X-Turn-Id'));
+    const turnTap = await createTurnTap({ turnId, conversationId: id, userId: principal.userId });
     logClientDisconnect(c.req.raw.signal, id, turnId);
-    const response = await streamAgentTurn(
-      id,
-      principal,
-      c.get('accessToken'),
-      text,
-      model,
-      AbortSignal.any([c.req.raw.signal, turnLease.signal]),
-      c.get('mcpAuth') ?? undefined,
-      [],
-      profile,
-      { userMessageAlreadySaved: true, turnId },
-    );
-    return await releaseTurnWhenResponseEnds(response, turnLease.release);
+    try {
+      // Igual que en el envío: el turno sigue si el cliente se va, y se reanuda por el log.
+      const response = await streamAgentTurn(
+        id,
+        principal,
+        c.get('accessToken'),
+        text,
+        model,
+        AbortSignal.any([turnTap.signal, turnLease.signal]),
+        c.get('mcpAuth') ?? undefined,
+        [],
+        profile,
+        { userMessageAlreadySaved: true, turnId, tap: turnTap.tap },
+      );
+      void turnTap.done.then(() => turnLease.release()).catch((releaseError: unknown) => console.error('No se pudo liberar la reserva del turno.', releaseError));
+      return response;
+    } catch (error) {
+      turnTap.close('failed', 'turn_unavailable');
+      throw error;
+    }
   } catch (error) {
     await turnLease.release().catch((releaseError: unknown) => console.error('No se pudo liberar la reserva del turno.', releaseError));
     throw error;
@@ -318,23 +289,33 @@ messageRoutes.post('/', async (c) => {
   if (!turnLease) {
     throw new HTTPException(409, { message: 'Ya hay un turno en curso en esta conversación. Esperá a que termine antes de enviar otro.' });
   }
+  const turnId = readTurnId(c.req.header('X-Turn-Id'));
+  let turnTap: Awaited<ReturnType<typeof createTurnTap>>;
   try {
-    const turnId = readTurnId(c.req.header('X-Turn-Id'));
-    logClientDisconnect(c.req.raw.signal, id, turnId);
+    turnTap = await createTurnTap({ turnId, conversationId: id, userId: principal.userId });
+  } catch (error) {
+    await turnLease.release().catch((releaseError: unknown) => console.error('No se pudo liberar la reserva del turno.', releaseError));
+    throw error;
+  }
+  logClientDisconnect(c.req.raw.signal, id, turnId);
+  try {
+    // El turno ya no depende del request: si el cliente se va, el log de eventos sigue.
     const response = await streamAgentTurn(
       id,
       principal,
       c.get('accessToken'),
       messageText,
       model,
-      AbortSignal.any([c.req.raw.signal, turnLease.signal]),
+      AbortSignal.any([turnTap.signal, turnLease.signal]),
       c.get('mcpAuth') ?? undefined,
       images,
       profile,
-      { turnId, files },
+      { turnId, files, tap: turnTap.tap },
     );
-    return await releaseTurnWhenResponseEnds(response, turnLease.release);
+    void turnTap.done.then(() => turnLease.release()).catch((releaseError: unknown) => console.error('No se pudo liberar la reserva del turno.', releaseError));
+    return response;
   } catch (error) {
+    turnTap.close('failed', 'turn_unavailable');
     await turnLease.release().catch((releaseError: unknown) => console.error('No se pudo liberar la reserva del turno.', releaseError));
     throw error;
   }

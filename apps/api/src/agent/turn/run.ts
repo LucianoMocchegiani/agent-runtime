@@ -8,6 +8,7 @@ import { getContext, saveMessage, saveSummary } from '../../messages/persistence
 import { getConversationObjective } from '../../conversation-objectives/persistence.js';
 import { searchPreferences } from '../../preferences/persistence.js';
 import { prepareTurnContext, type IncomingFile, type IncomingImage } from './context.js';
+import type { UiTap } from '../../turns/tee.js';
 import type { Principal } from '../../auth/contracts.js';
 import { delegationEncryptionEnabled } from '../../delegations/payload.js';
 import { prepareAgentTurnTools } from './tools.js';
@@ -28,7 +29,7 @@ export async function streamAgentTurn(
   mcpTokens?: Record<string, string>,
   images: IncomingImage[] = [],
   agentProfile?: Pick<AgentProfile, 'id' | 'name' | 'model' | 'config'>,
-  options: { userMessageAlreadySaved?: boolean; isDelegation?: boolean; turnId?: string; files?: IncomingFile[] } = {},
+  options: { userMessageAlreadySaved?: boolean; isDelegation?: boolean; turnId?: string; files?: IncomingFile[]; tap?: UiTap } = {},
 ): Promise<Response> {
   const failMessage = 'El asistente no está disponible.';
   // El turno conserva una configuración coherente incluso si otra versión se publica mientras corre.
@@ -112,6 +113,7 @@ export async function streamAgentTurn(
       userOnlyToolNames,
       abortSignal,
       turnId,
+      ...(options.tap ? { tap: options.tap } : {}),
       ...preparedContext,
     });
   } catch (error) {

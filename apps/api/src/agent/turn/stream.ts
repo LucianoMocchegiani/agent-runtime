@@ -9,6 +9,7 @@ import type { McpRegistry } from '../../mcp/registry.js';
 import type { RuntimeSettings } from '../../runtime-config/service.js';
 import { formatLlmRequestTrace } from './llm-trace.js';
 import { persistAgentTurn, type AgentTurnStep } from './persistence.js';
+import { teeUiStream, type UiTap } from '../../turns/tee.js';
 
 /** Ejecuta el stream del modelo y coordina persistencia y cierre de recursos del turno. */
 export async function streamPreparedAgentTurn(params: {
@@ -25,6 +26,8 @@ export async function streamPreparedAgentTurn(params: {
   outputTokenLimits: { maxOutputTokens: number };
   systemPrompt: string;
   messages: ModelMessage[];
+  /** Espeja el stream UI al log reanudable del turno. */
+  tap?: UiTap;
 }): Promise<Response> {
   const {
     conversationId,
@@ -174,10 +177,16 @@ export async function streamPreparedAgentTurn(params: {
       },
     });
 
-    return result.toUIMessageStreamResponse({
+    const response = result.toUIMessageStreamResponse({
       onError: (error) =>
         identifiedFacingLlmError(error, model.providerLabel) ||
         'El proveedor de IA no está disponible. Reintentá en un momento.',
+    });
+    if (!params.tap || !response.body) return response;
+    return new Response(teeUiStream(response.body, params.tap.part, params.tap.end), {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
     });
   } catch (error) {
     await settlePending(null, isAbortError(error) ? 'aborted' : 'error').catch((releaseError) => console.error('[ai-quota-release-failed]', releaseError));
