@@ -4,6 +4,7 @@ import {
   clearStoredBearerToken,
   getAuthSession,
   normalizeBearerToken,
+  parseSessionFragment,
   setStoredBearerToken,
 } from './authToken.js';
 
@@ -12,6 +13,12 @@ test('normaliza tokens pegados con o sin el prefijo Bearer', () => {
   assert.equal(normalizeBearerToken('abc.def'), 'abc.def');
   assert.throws(() => normalizeBearerToken('Bearer '), /Pegá un Bearer token/);
   assert.throws(() => normalizeBearerToken('token en dos partes'), /no puede contener espacios/);
+});
+
+test('lee la sesión del fragmento y rechaza fragmentos incompletos', () => {
+  assert.deepEqual(parseSessionFragment('#access_token=a1&refresh_token=r2'), { token: 'a1', refreshToken: 'r2' });
+  assert.equal(parseSessionFragment('#access_token=a1'), null);
+  assert.equal(parseSessionFragment(''), null);
 });
 
 test('rechaza refresh tokens con espacios', async () => {

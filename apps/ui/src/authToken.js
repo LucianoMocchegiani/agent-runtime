@@ -33,3 +33,21 @@ export async function setStoredBearerToken(value, refreshValue = '') {
 export async function clearStoredBearerToken() {
   return requestSession(() => client.authSession.clear());
 }
+
+/** Lee `#access_token=…&refresh_token=…` (vínculo desde otra app). */
+export function parseSessionFragment(hash) {
+  const params = new URLSearchParams(String(hash ?? '').replace(/^#/, ''));
+  const token = params.get('access_token')?.trim();
+  const refreshToken = params.get('refresh_token')?.trim();
+  if (!token || !refreshToken) return null;
+  return { token, refreshToken };
+}
+
+/** Guarda la sesión del fragmento, limpia la URL y devuelve si la adoptó. */
+export async function adoptSessionFragment(hash = window.location.hash) {
+  const parsed = parseSessionFragment(hash);
+  if (!parsed) return false;
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  await setStoredBearerToken(parsed.token, parsed.refreshToken);
+  return true;
+}
