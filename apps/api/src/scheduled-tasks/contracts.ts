@@ -8,12 +8,17 @@ import type {
 } from './constants.js';
 import { SCHEDULED_TASK_RETRY_BASE_MS, SCHEDULED_TASK_RETRY_MAX_MS } from './constants.js';
 
+/** Adjunto tal como se guarda en la tarea y se manda al turno. */
+export type FileAttachment = { name: string; mediaType: string; dataUrl: string };
+
 /** Tarea tal como se guarda en runtime.scheduled_tasks. */
 export type ScheduledTaskRow = {
   id: string;
   user_id: string;
   name: string;
   prompt: string;
+  /** Archivos `{name, mediaType, dataUrl}` que se adjuntan a cada turno de la tarea. */
+  attachments: FileAttachment[];
   cron_expression: string;
   timezone: string;
   conversation_id: string;
@@ -51,6 +56,7 @@ export type TaskRunJob = {
   scheduled_for: Date;
   attempt: number;
   prompt: string;
+  attachments: FileAttachment[];
   cron_expression: string;
   timezone: string;
   profile_scope: AgentProfileScope;

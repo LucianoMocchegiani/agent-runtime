@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { HTTPException } from 'hono/http-exception';
 import type { Principal } from '../auth/contracts.js';
+import { readFiles } from '../files/upload.js';
 import { getAgentProfile } from '../runtime-config/agent-profiles.js';
 import {
   canPrincipalSelectAgentProfile,
@@ -114,6 +115,11 @@ export async function createTask(input: {
 }) {
   const name = requireText(input.body.name, 'name', SCHEDULED_TASK_NAME_MAX_LENGTH);
   const prompt = requireText(input.body.prompt, 'prompt', SCHEDULED_TASK_PROMPT_MAX_LENGTH);
+  const attachments = readFiles(input.body, 'attachments').map((file) => ({
+    name: file.name,
+    mediaType: file.mediaType,
+    dataUrl: `data:${file.mediaType};base64,${Buffer.from(file.data).toString('base64')}`,
+  }));
   const { cron, timezone, nextRunAt } = requireSchedule(input.body.cronExpression, input.body.timezone);
   if (typeof input.body.agentProfileId !== 'string' || !input.body.agentProfileId.trim()) {
     throw new HTTPException(400, { message: 'agentProfileId es obligatorio.' });
@@ -127,6 +133,7 @@ export async function createTask(input: {
     userId: input.principal.userId,
     name,
     prompt,
+    attachments,
     cronExpression: cron,
     timezone,
     profileScope: await resolveAgentProfileScope(input.accessToken, input.principal.userId),
@@ -179,6 +186,11 @@ export async function patchTask(taskId: string, input: {
   await updateScheduledTask(taskId, input.principal.userId, {
     name: optionalText(body.name, 'name', SCHEDULED_TASK_NAME_MAX_LENGTH),
     prompt: optionalText(body.prompt, 'prompt', SCHEDULED_TASK_PROMPT_MAX_LENGTH),
+    attachments: body.attachments === undefined ? undefined : readFiles(body, 'attachments').map((file) => ({
+      name: file.name,
+      mediaType: file.mediaType,
+      dataUrl: `data:${file.mediaType};base64,${Buffer.from(file.data).toString('base64')}`,
+    })),
     cron_expression: hasCron ? cron : undefined,
     timezone: hasCron ? timezone : undefined,
     enabled,
