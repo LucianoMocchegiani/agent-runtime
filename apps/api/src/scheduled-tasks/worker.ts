@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import { acquireConversationTurn } from '../agent/turn/lock.js';
 import { streamAgentTurn } from '../agent/turn/run.js';
 import { createTurnTap } from '../turns/live.js';
+import { consumeUiStream } from '../turns/tee.js';
 import { getAgentProfile } from '../runtime-config/agent-profiles.js';
 import { canSelectAgentProfile } from '../runtime-config/agent-profile-access.js';
 import { resolveModel } from '../llm/provider.js';
@@ -27,45 +28,6 @@ import {
 } from './persistence.js';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Igual que en delegaciones: drena el stream UI y detecta partes de error. */
-async function consume(response: Response): Promise<void> {
-  if (!response.ok) throw new Error(`turn_http_${response.status}`);
-  if (!response.body) return;
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let streamError = false;
-  const inspectBlock = (block: string) => {
-    const data = block.split(/\r?\n/)
-      .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice(5).trim())
-      .join('\n');
-    if (!data || data === '[DONE]') return;
-    try {
-      const part = JSON.parse(data) as { type?: unknown };
-      if (part.type === 'error') streamError = true;
-    } catch {
-      // Ignora metadata no JSON; los errores del UI Message Stream sí son JSON.
-    }
-  };
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      buffer += decoder.decode(value, { stream: !done });
-      const blocks = buffer.split(/\r?\n\r?\n/);
-      buffer = blocks.pop() ?? '';
-      for (const block of blocks) inspectBlock(block);
-      if (done) {
-        if (buffer) inspectBlock(buffer);
-        break;
-      }
-    }
-    if (streamError) throw new Error('turn_stream_error');
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 /** Mapea un error de ejecución a un código estable y legible. */
 function errorCodeOf(error: unknown): string {
@@ -149,7 +111,7 @@ async function processRun(run: TaskRunJob, workerId: string): Promise<void> {
       turnTap.close('failed', 'turn_unavailable');
       throw error;
     }
-    await consume(response);
+    await consumeUiStream(response, () => undefined);
     if (leaseLost || turnLease.signal.aborted) {
       await finishTaskRun(run.id, workerId, { status: 'failed', errorCode: 'worker_lease_lost' });
       return;
