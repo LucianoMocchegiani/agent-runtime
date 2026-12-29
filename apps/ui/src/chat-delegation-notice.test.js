@@ -191,6 +191,15 @@ test('los archivos generados se muestran con mediaType y se pueden descargar y r
   assert.match(conversationListSource, /onOpenFiles/);
 });
 
+test('la delegación muestra su avance en vivo por SSE sin recargar', () => {
+  assert.match(chatSource, /import useDelegationLive from '\.\/useDelegationLive\.js'/);
+  assert.match(chatSource, /useDelegationLive\(delegationId, isDelegatedActive\)/);
+  assert.match(chatSource, /delegationLive\.text/);
+  assert.match(appSource, /delegationId=\{delegationByConversation\[id\]\?\.id\}/);
+  assert.match(toolMessagesSource, /readDelegationProgress/);
+  assert.match(toolMessagesSource, /delegationLiveText/);
+});
+
 test('el renderizado de Markdown queda separado de las burbujas y la lista de mensajes', () => {
   assert.match(chatMessagesSource, /import MarkdownContent from '\.\/MarkdownContent\.jsx'/);
   assert.doesNotMatch(chatMessagesSource, /function renderMarkdownBlocks|function MarkdownInline|function MermaidDiagram/);

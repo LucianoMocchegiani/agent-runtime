@@ -10,6 +10,12 @@ export const DELEGATION_RETRY_DELAY_MS = 2_000;
 /** Pausa entre consultas del worker cuando la cola no tiene trabajo disponible. */
 export const DELEGATION_WORKER_POLL_INTERVAL_MS = 1_000;
 
+/** Intervalo mínimo entre eventos de avance escritos por el worker (evita una fila por token). */
+export const DELEGATION_PROGRESS_FLUSH_MS = 1_000;
+
+/** Tamaño máximo del texto de avance que se guarda en cada evento. */
+export const DELEGATION_PROGRESS_TEXT_MAX = 20_000;
+
 /** Frecuencia de los comentarios keep-alive del stream SSE. */
 export const DELEGATION_SSE_HEARTBEAT_MS = 15_000;
 
