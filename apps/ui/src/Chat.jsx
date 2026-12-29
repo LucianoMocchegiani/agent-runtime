@@ -7,11 +7,12 @@ import useChatAttachments from './useChatAttachments.js';
 import useChatVoice from './useChatVoice.js';
 import useChatHistory from './useChatHistory.js';
 import useChatTurn, { DELEGATION_ACTIVE_STATUSES } from './useChatTurn.js';
+import useDelegationLive from './useDelegationLive.js';
 import useChatComposer from './useChatComposer.js';
 import ChatComposer from './ChatComposer.jsx';
 import ToolApprovalPanel from './ToolApprovalPanel.jsx';
 import Icon from './Icon.jsx';
-export default function Chat({ conversationId, isVisible, delegationStatus, onOpenSidebar, onConversationUpdated, onActivityChange, onOpenConversation, pendingImage, onPendingImageConsumed, pendingFile, onPendingFileConsumed }) {
+export default function Chat({ conversationId, isVisible, delegationStatus, delegationId, onOpenSidebar, onConversationUpdated, onActivityChange, onOpenConversation, pendingImage, onPendingImageConsumed, pendingFile, onPendingFileConsumed }) {
   const [error, setError] = useState(null);
   const {
     conversationTitle,
@@ -131,6 +132,7 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
   }, [activity, conversationId, isLoading, onActivityChange]);
 
   const isDelegatedActive = DELEGATION_ACTIVE_STATUSES.has(delegationStatus);
+  const delegationLive = useDelegationLive(delegationId, isDelegatedActive);
 
   return (
     <main className={ChatStyles.chatArea}>
@@ -166,6 +168,16 @@ export default function Chat({ conversationId, isVisible, delegationStatus, onOp
         {isLoading && (
           <div className={ChatStyles.thinkingSlot}>
             {activity === 'thinking' && <ThinkingIndicator />}
+          </div>
+        )}
+        {!isLoading && delegationLive && (
+          <div className={ChatStyles.thinkingSlot}>
+            <div className={ChatStyles.delegationLive}>
+              <span className={ChatStyles.delegationLiveLabel}>
+                Trabajo delegado en curso{delegationLive.tool ? ` · ${delegationLive.tool}` : ''}
+              </span>
+              {delegationLive.text && <div className={ChatStyles.delegationLiveText}>{delegationLive.text.slice(-2000)}</div>}
+            </div>
           </div>
         )}
       </div>

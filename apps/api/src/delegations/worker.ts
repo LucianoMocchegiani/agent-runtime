@@ -11,21 +11,30 @@ import {
   claimDelegation,
   deferDelegation,
   finishDelegation,
+  recordDelegationProgress,
   renewDelegation,
   recordDelegationStarted,
 } from './persistence.js';
-import type { DelegationPayload, DelegationJob } from './contracts.js';
-import { DELEGATION_LEASE_MS, DELEGATION_RENEW_INTERVAL_MS, DELEGATION_WORKER_POLL_INTERVAL_MS } from './constants.js';
+import type { DelegationPayload, DelegationJob, DelegationProgress } from './contracts.js';
+import {
+  DELEGATION_LEASE_MS,
+  DELEGATION_PROGRESS_FLUSH_MS,
+  DELEGATION_PROGRESS_TEXT_MAX,
+  DELEGATION_RENEW_INTERVAL_MS,
+  DELEGATION_WORKER_POLL_INTERVAL_MS,
+} from './constants.js';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function consume(response: Response): Promise<void> {
+export async function consume(response: Response, onProgress?: (progress: DelegationProgress) => void): Promise<void> {
   if (!response.ok) throw new Error(`turn_http_${response.status}`);
   if (!response.body) return;
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
   let streamError = false;
+  let text = '';
+  let tool: string | null = null;
   const inspectBlock = (block: string) => {
     const data = block.split(/\r?\n/)
       .filter((line) => line.startsWith('data:'))
@@ -33,8 +42,18 @@ async function consume(response: Response): Promise<void> {
       .join('\n');
     if (!data || data === '[DONE]') return;
     try {
-      const part = JSON.parse(data) as { type?: unknown };
+      const part = JSON.parse(data) as { type?: unknown; delta?: unknown; toolName?: unknown };
       if (part.type === 'error') streamError = true;
+      else if (part.type === 'text-delta') {
+        if (typeof part.delta === 'string') text += part.delta;
+        onProgress?.({ text, tool });
+      } else if (part.type === 'tool-input-start') {
+        tool = typeof part.toolName === 'string' && part.toolName ? part.toolName : 'tool';
+        onProgress?.({ text, tool });
+      } else if (part.type === 'tool-output-available') {
+        tool = null;
+        onProgress?.({ text, tool });
+      }
     } catch {
       // Ignora metadata no JSON; los errores del UI Message Stream sí son JSON.
     }
@@ -74,6 +93,7 @@ async function processJob(job: DelegationJob, workerId: string): Promise<void> {
 
   let turnLease: Awaited<ReturnType<typeof acquireConversationTurn>> = null;
   let leaseLost = false;
+  let lastProgressAt = 0;
   let renewTimer: ReturnType<typeof setInterval> | undefined;
   const controller = new AbortController();
   try {
@@ -119,7 +139,15 @@ async function processJob(job: DelegationJob, workerId: string): Promise<void> {
       profile,
       { isDelegation: true },
     );
-    await consume(response);
+    await consume(response, (progress) => {
+      const now = Date.now();
+      if (now - lastProgressAt < DELEGATION_PROGRESS_FLUSH_MS) return;
+      lastProgressAt = now;
+      void recordDelegationProgress(job.id, workerId, {
+        text: progress.text.slice(-DELEGATION_PROGRESS_TEXT_MAX),
+        tool: progress.tool,
+      }).catch((error: unknown) => console.error('No se pudo guardar el avance de la delegación.', error));
+    });
     if (leaseLost || turnLease.signal.aborted) {
       await finishDelegation(job.id, workerId, 'failed', 'worker_lease_lost');
       return;

@@ -112,6 +112,21 @@ export async function deferDelegation(jobId: string, workerId: string): Promise<
   `;
 }
 
+/** Registra un avance en vivo si el worker conserva el lease; no falla la ejecución si no. */
+export async function recordDelegationProgress(
+  jobId: string,
+  workerId: string,
+  progress: import('./contracts.js').DelegationProgress,
+): Promise<void> {
+  await prisma.$executeRaw`
+    INSERT INTO runtime.delegation_events (job_id, event_type, data)
+    SELECT id, 'progress', ${JSON.stringify(progress)}::jsonb
+    FROM runtime.delegation_jobs
+    WHERE id = ${jobId}::uuid AND status = 'running' AND claimed_by = ${workerId}
+      AND lease_until > clock_timestamp()
+  `;
+}
+
 /** Finaliza el trabajo, elimina su payload cifrado y registra el evento terminal. */
 export async function finishDelegation(
   jobId: string,
