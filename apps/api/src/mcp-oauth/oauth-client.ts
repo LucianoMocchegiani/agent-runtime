@@ -155,11 +155,9 @@ async function postToken(endpoint: string, body: Record<string, string>, client:
   return data;
 }
 
-/** Google no emite refresh_token sin access_type=offline, y sin prompt=consent no lo reemite al reconectar. */
-export function applyOfflineAccessParams(url: URL): URL {
-  if (url.hostname !== 'accounts.google.com') return url;
-  url.searchParams.set('access_type', 'offline');
-  url.searchParams.set('prompt', 'consent');
+/** Aplica los parámetros extra configurados por MCP (ej. Google: access_type=offline, prompt=consent). */
+export function applyAuthorizationParams(url: URL, params: Record<string, string> = {}): URL {
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   return url;
 }
 

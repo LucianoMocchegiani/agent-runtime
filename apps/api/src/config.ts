@@ -88,6 +88,8 @@ export type McpOAuthConfig = {
   clientSecret?: string;
   scopes: string[];
   registration?: 'dynamic';
+  /** Parámetros extra para la URL de autorización (ej. Google: access_type=offline, prompt=consent). */
+  authorizationParams?: Record<string, string>;
 };
 
 /** Configuración de conexión, autenticación y obligatoriedad de un servidor MCP. */

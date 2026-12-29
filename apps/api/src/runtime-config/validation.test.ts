@@ -48,6 +48,12 @@ test('acepta DCR por servidor MCP y omite las credenciales hasta registrar el cl
   assert.deepEqual(validateRuntimeSettings(value).mcpConfig.workspace?.oauth, { registration: 'dynamic', scopes: ['read'] });
 });
 
+test('conserva authorizationParams del OAuth por MCP', () => {
+  const value = validSettings();
+  value.mcpConfig.local.oauth = { clientId: 'id', scopes: [], authorizationParams: { access_type: 'offline', prompt: 'consent' } };
+  assert.deepEqual(validateRuntimeSettings(value).mcpConfig.local.oauth?.authorizationParams, { access_type: 'offline', prompt: 'consent' });
+});
+
 test('rechaza credenciales OAuth incompletas o combinaciones inválidas en MCP', () => {
   const value = validSettings();
   value.mcpConfig.local.oauth = { clientId: 'id', clientSecret: '' };
