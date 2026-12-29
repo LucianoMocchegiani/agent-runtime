@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { teeUiStream } from './tee.js';
+import { consumeUiStream, teeUiStream } from './tee.js';
 
 function uiStream(chunks: string[]): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
@@ -59,4 +59,26 @@ test('si el cliente cancela, el bombeo del turno sigue y el tap se completa', as
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(ended, 1);
   assert.deepEqual(parts, [{ type: 'text-delta', delta: 'a' }, { type: 'finish' }]);
+});
+
+test('consumeUiStream drena todos los bloques y lanza si aparece un error', async () => {
+  const parts: unknown[] = [];
+  await consumeUiStream(
+    new Response(uiStream(['data: {"type":"text-delta","delta":"a"}\n\ndata: [DONE]\n\n']), { status: 200 }),
+    (part) => parts.push(part),
+  );
+  assert.deepEqual(parts, [{ type: 'text-delta', delta: 'a' }]);
+
+  await assert.rejects(
+    () => consumeUiStream(
+      new Response(uiStream(['data: {"type":"error","errorText":"boom"}\n\n']), { status: 200 }),
+      () => undefined,
+    ),
+    /turn_stream_error/,
+  );
+
+  await assert.rejects(
+    () => consumeUiStream(new Response(null, { status: 500 }), () => undefined),
+    /turn_http_500/,
+  );
 });
