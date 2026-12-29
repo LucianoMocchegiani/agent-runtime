@@ -43,10 +43,10 @@ export default function useChatTurn({
 
   /** Handlers del stream, compartidos entre el envío y el reenganche a un turno en curso. */
   function buildHandlers(assistantKey) {
-    const state = { text: '', failure: '', toolStarts: 0 };
+    const state = { streamedText: '', failure: '', toolStarts: 0 };
     const handlers = {
       onTextDelta: (delta) => {
-        state.text += delta;
+        state.streamedText += delta;
         setActivity('responding');
         setMessages(prev => {
           const last = prev[prev.length - 1];
@@ -147,7 +147,7 @@ export default function useChatTurn({
         conversationId,
         reason,
         durationMs: Date.now() - startedAt,
-        receivedTextChars: state.text.length,
+        receivedTextChars: state.streamedText.length,
         toolStarts: state.toolStarts,
         errorName: typeof error?.name === 'string' ? error.name : undefined,
         errorCode: typeof error?.code === 'string' || typeof error?.code === 'number' ? error.code : undefined,
@@ -194,7 +194,7 @@ export default function useChatTurn({
 
     const { handlers, state } = buildHandlers(assistantKey);
     const preserveInterruptedText = () => {
-      const content = state.text.trim();
+      const content = state.streamedText.trim();
       setMessages(prev => {
         const retained = prev.filter(message => message.id !== assistantKey);
         const lastUserIndex = retained.map(message => message.role).lastIndexOf('user');
