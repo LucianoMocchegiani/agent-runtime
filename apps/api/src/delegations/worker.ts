@@ -6,6 +6,7 @@ import { getAgentProfile } from '../runtime-config/agent-profiles.js';
 import { canPrincipalSelectAgentProfile } from '../runtime-config/agent-profile-access.js';
 import { resolveModel } from '../llm/provider.js';
 import { streamAgentTurn } from '../agent/turn/run.js';
+import { consumeUiStream } from '../turns/tee.js';
 import { delegationEncryptionEnabled, openDelegationPayload } from './payload.js';
 import {
   claimDelegation,
@@ -26,54 +27,23 @@ import {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Avance en vivo de la delegación a partir de los bloques del stream UI. */
 export async function consume(response: Response, onProgress?: (progress: DelegationProgress) => void): Promise<void> {
-  if (!response.ok) throw new Error(`turn_http_${response.status}`);
-  if (!response.body) return;
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let streamError = false;
   let text = '';
   let tool: string | null = null;
-  const inspectBlock = (block: string) => {
-    const data = block.split(/\r?\n/)
-      .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice(5).trim())
-      .join('\n');
-    if (!data || data === '[DONE]') return;
-    try {
-      const part = JSON.parse(data) as { type?: unknown; delta?: unknown; toolName?: unknown };
-      if (part.type === 'error') streamError = true;
-      else if (part.type === 'text-delta') {
-        if (typeof part.delta === 'string') text += part.delta;
-        onProgress?.({ text, tool });
-      } else if (part.type === 'tool-input-start') {
-        tool = typeof part.toolName === 'string' && part.toolName ? part.toolName : 'tool';
-        onProgress?.({ text, tool });
-      } else if (part.type === 'tool-output-available') {
-        tool = null;
-        onProgress?.({ text, tool });
-      }
-    } catch {
-      // Ignora metadata no JSON; los errores del UI Message Stream sí son JSON.
+  await consumeUiStream(response, (part) => {
+    const block = part as { type?: unknown; delta?: unknown; toolName?: unknown };
+    if (block.type === 'text-delta' && typeof block.delta === 'string') {
+      text += block.delta;
+      onProgress?.({ text, tool });
+    } else if (block.type === 'tool-input-start') {
+      tool = typeof block.toolName === 'string' && block.toolName ? block.toolName : 'tool';
+      onProgress?.({ text, tool });
+    } else if (block.type === 'tool-output-available') {
+      tool = null;
+      onProgress?.({ text, tool });
     }
-  };
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      buffer += decoder.decode(value, { stream: !done });
-      const blocks = buffer.split(/\r?\n\r?\n/);
-      buffer = blocks.pop() ?? '';
-      for (const block of blocks) inspectBlock(block);
-      if (done) {
-        if (buffer) inspectBlock(buffer);
-        break;
-      }
-    }
-    if (streamError) throw new Error('turn_stream_error');
-  } finally {
-    reader.releaseLock();
-  }
+  });
 }
 
 /** Ejecuta una delegación reclamada, renovando ambos leases y guardando el estado terminal. */
