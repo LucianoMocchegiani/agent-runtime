@@ -38,13 +38,16 @@ export default function CronBuilder({ value, onChange }) {
   const [time, setTime] = useState('09:00');
   const [days, setDays] = useState(['MONDAY']);
   const [advanced, setAdvanced] = useState(false);
+  // Evita pisar el cron cargado al editar: solo sincroniza después de tocar el asistente.
+  const [touched, setTouched] = useState(false);
 
   const generated = buildCron({ mode, intervalHours, time, days });
 
-  // El asistente sincroniza el cron con el form; el modo avanzado lo maneja el usuario.
   useEffect(() => {
-    if (!advanced && generated) onChange(generated);
-  }, [advanced, generated]);
+    if (!advanced && touched && generated) onChange(generated);
+  }, [advanced, touched, generated]);
+
+  const touch = () => setTouched(true);
 
   if (advanced) {
     return (
@@ -58,19 +61,19 @@ export default function CronBuilder({ value, onChange }) {
 
   return (
     <div>
-      <select className={uiStyles.input} value={mode} onChange={e => setMode(e.target.value)}>
+      <select className={uiStyles.input} value={mode} onChange={e => { touch(); setMode(e.target.value); }}>
         <option value="interval">Cada ciertas horas</option>
         <option value="daily">Todos los días</option>
         <option value="weekdays">Días de semana</option>
         <option value="weekly">Días específicos</option>
       </select>
       {mode === 'interval' && (
-        <select className={uiStyles.input} value={intervalHours} onChange={e => setIntervalHours(Number(e.target.value))}>
+        <select className={uiStyles.input} value={intervalHours} onChange={e => { touch(); setIntervalHours(Number(e.target.value)); }}>
           {[1, 2, 4, 6, 8, 12].map(h => <option key={h} value={h}>Cada {h} horas</option>)}
         </select>
       )}
       {mode !== 'interval' && (
-        <input className={uiStyles.input} type="time" value={time} onChange={e => setTime(e.target.value)} />
+        <input className={uiStyles.input} type="time" value={time} onChange={e => { touch(); setTime(e.target.value); }} />
       )}
       {mode === 'weekly' && (
         <div className={uiStyles.dayPicker}>
@@ -79,7 +82,7 @@ export default function CronBuilder({ value, onChange }) {
               key={day}
               type="button"
               className={`${uiStyles.dayChip} ${days.includes(day) ? uiStyles.dayChipActive : ''}`}
-              onClick={() => setDays(current => current.includes(day) ? current.filter(d => d !== day) : [...current, day])}
+              onClick={() => { touch(); setDays(current => current.includes(day) ? current.filter(d => d !== day) : [...current, day]); }}
             >
               {DAY_LABELS[day]}
             </button>
