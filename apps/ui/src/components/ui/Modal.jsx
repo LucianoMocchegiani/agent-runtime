@@ -21,7 +21,6 @@ export default function Modal({ title, onClose, children, footer }) {
         </header>
         <div className={uiStyles.modalBody}>{children}</div>
         {footer && <footer className={uiStyles.modalFooter}>{footer}</footer>}
-        {footer && !footer ? null : null}
       </div>
     </div>
   );

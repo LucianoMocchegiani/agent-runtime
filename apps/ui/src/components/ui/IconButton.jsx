@@ -11,6 +11,6 @@ export default function IconButton({ icon, label, onClick, disabled = false, dan
       data-tip={label}
     >
       {icon}
-    </buttonbutton_placeholder>
+    </button>
   );
 }
