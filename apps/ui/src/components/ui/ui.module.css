@@ -25,7 +25,7 @@
 .formError { color: var(--error-text); font-size: 13px; }
 .attachmentList { margin: 6px 0 0; padding-left: 18px; color: var(--text-muted); font-size: 12px; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; max-width: 1200px; margin: 0 auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
 .gridEmpty { max-width: 1200px; margin: 0 auto; color: var(--text-muted); font-size: 13px; }
 
 /* CronBuilder */
