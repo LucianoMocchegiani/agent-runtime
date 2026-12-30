@@ -18,7 +18,8 @@ async function executeRead(name: string): Promise<Record<string, unknown>> {
   const tools = buildAttachmentReadTools(context);
   const read = tools.attachment_read;
   assert.ok(read && typeof read.execute === 'function');
-  return await read.execute({ name }) as Record<string, unknown>;
+  // shortcut: el SDK de `ai` exige un segundo argumento (options) que la tool no usa
+  return await read.execute({ name }, undefined as never) as Record<string, unknown>;
 }
 
 test('attachment_read no existe cuando no hay archivos en el turno', () => {
