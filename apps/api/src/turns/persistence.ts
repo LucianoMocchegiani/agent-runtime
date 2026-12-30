@@ -5,6 +5,20 @@ export type TurnStatus = 'running' | 'completed' | 'failed' | 'interrupted';
 
 export type TurnEvent = { id: string; type: 'chunk' | 'terminal'; data: unknown };
 
+/**
+ * Al arrancar (instancia única), todo turno en 'running' quedó huérfano por un
+ * reinicio del proceso: nadie va a leer su flag de cancelación.
+ */
+export async function interruptOrphanedTurns(): Promise<number> {
+  const rows = await prisma.$queryRaw<Array<{ id: string }>>`
+    UPDATE runtime.turns
+    SET status = 'interrupted', error_code = 'server_restart', finished_at = clock_timestamp()
+    WHERE status = 'running'
+    RETURNING id::text
+  `;
+  return rows.length;
+}
+
 /** Abre el turno en el log y cierra los anteriores que hubieran quedado colgados. */
 export async function insertTurn(input: { id: string; userId: string; conversationId: string }): Promise<void> {
   await prisma.$transaction(async (tx) => {
