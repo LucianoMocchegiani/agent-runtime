@@ -3,6 +3,10 @@ import client, { consumeUiMessageStream } from './client.js';
 
 export const DELEGATION_ACTIVE_STATUSES = new Set(['queued', 'running']);
 
+// Cada cuánto se pregunta si apareció un turno en curso (tarea programada o
+// delegación que arrancó mientras el hilo está abierto).
+const RESUME_POLL_MS = 10000;
+
 function compareMessageOrder(a, b) {
   return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
 }
@@ -40,6 +44,11 @@ export default function useChatTurn({
   const [activity, setActivity] = useState('idle');
   const abortRef = useRef(null);
   const turnIdRef = useRef(null);
+  const conversationIdRef = useRef(conversationId);
+  const delegationStatusRef = useRef(delegationStatus);
+  const attachedRef = useRef(false);
+  conversationIdRef.current = conversationId;
+  delegationStatusRef.current = delegationStatus;
 
   /** Handlers del stream, compartidos entre el envío y el reenganche a un turno en curso. */
   function buildHandlers(assistantKey) {
@@ -90,36 +99,50 @@ export default function useChatTurn({
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  // Al abrir el hilo, si quedó un turno corriendo (pestaña cerrada a mitad),
-  // se reengancha al log del turno en vez de mostrar la conversación vacía.
-  useEffect(() => {
-    if (!conversationId || DELEGATION_ACTIVE_STATUSES.has(delegationStatus)) return;
+  /** Reenganche idempotente al log de un turno en curso de esta conversación. */
+  function attachActiveTurn() {
+    if (attachedRef.current || !conversationIdRef.current) return;
+    if (DELEGATION_ACTIVE_STATUSES.has(delegationStatusRef.current)) return;
+    attachedRef.current = true;
+    const forConversation = conversationIdRef.current;
+    const stillCurrent = () => conversationIdRef.current === forConversation;
     const controller = new AbortController();
-    let active = true;
+    abortRef.current = controller;
     (async () => {
       try {
-        const turnId = await client.turns.active(conversationId);
-        if (!turnId || !active) return;
+        const turnId = await client.turns.active(forConversation);
+        if (!turnId || !stillCurrent()) return;
         setIsLoading(true);
         setActivity('thinking');
         const assistantKey = `assistant-resume-${Date.now()}`;
         turnIdRef.current = turnId;
-        abortRef.current = controller;
         const { handlers } = buildHandlers(assistantKey);
         const body = await client.turns.stream(turnId, controller.signal);
         await consumeUiMessageStream(body, handlers);
-        if (!active) return;
-        void loadMessages({ preserveHistory: true });
+        if (stillCurrent()) void loadMessages({ preserveHistory: true });
       } catch (error) {
-        if (active && error.name !== 'AbortError') {
+        if (error.name !== 'AbortError' && stillCurrent()) {
           void loadMessages({ preserveHistory: true });
         }
       } finally {
-        if (active) { setIsLoading(false); setActivity('idle'); }
+        turnIdRef.current = null;
+        if (stillCurrent()) { setIsLoading(false); setActivity('idle'); }
+        attachedRef.current = false;
       }
     })();
-    return () => { active = false; controller.abort(); };
-  }, [conversationId, delegationStatus, loadMessages]);
+  }
+
+  const attachRef = useRef(() => {});
+  attachRef.current = attachActiveTurn;
+
+  // Al abrir el hilo se reengancha a un turno en curso (pestaña cerrada a mitad)
+  // y, mientras esté abierto, se polea por turnos que arrancan fuera de la vista
+  // (tareas programadas): sin esto hay que recargar con F5 para verlos.
+  useEffect(() => {
+    attachRef.current();
+    const interval = setInterval(() => attachRef.current(), RESUME_POLL_MS);
+    return () => clearInterval(interval);
+  }, [conversationId]);
 
   async function handleSubmit(e, submittedText) {
     e?.preventDefault();
