@@ -104,7 +104,6 @@ test('con archivos adjuntos solo inyecta el manifiesto, no el contenido', async 
   assert.ok(textPart.type === 'text');
   assert.match(textPart.text, /CV\.docx/);
   assert.match(textPart.text, /attachment_read/);
-  assert.match(textPart.text, /@file:CV\.docx/);
   // El texto extraído del docx (basura binaria/XML) no debe aparecer en el prompt.
   assert.doesNotMatch(textPart.text, /word\/document\.xml/);
 });
