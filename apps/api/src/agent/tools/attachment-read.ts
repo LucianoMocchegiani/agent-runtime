@@ -1,5 +1,5 @@
 import { jsonSchema, tool, type Tool } from 'ai';
-import { extractFileText, extractDocxStyle, extractDocxStyleList, formatDocxStyleList, FILE_MEDIA_TYPES } from '../../files/office.js';
+import { extractFileText, extractDocxStyle, extractDocxStyleList, FILE_MEDIA_TYPES } from '../../files/office.js';
 import type { AgentToolContext } from './context.js';
 
 /** Construye la herramienta que lee on demand el texto de un adjunto del turno actual. */
@@ -33,11 +33,12 @@ export function buildAttachmentReadTools(context: AgentToolContext): Record<stri
           text,
           ...(style ? { style } : {}),
           ...(styleList?.length ? { styleList } : {}),
-          hint: file.mediaType === FILE_MEDIA_TYPES.docx
-            ? 'Para copiar o editar el docx usá docx_copy (copia exacta, mismo formato). Si el texto traer __negrita__, # , -  o \\* , son marcas del extractor: en file_create la negrita va como run bold: true. Para adjuntar el binario a otra tool usá @file:nombre en su campo content.'
+          copyHint: file.mediaType === FILE_MEDIA_TYPES.docx
+            ? 'Para copiar o editar el docx usá docx_copy (copia exacta, mismo formato). Si el texto trae __negrita__, # , -  o \\* , son marcas del extractor: en file_create la negrita va como run bold: true.'
             : file.mediaType === FILE_MEDIA_TYPES.xlsx
-              ? 'Para copiar o editar el xlsx usá xlsx_copy (copia exacta). Para adjuntar el binario a otra tool usá @file:nombre en su campo content.'
-              : 'Para adjuntar el binario a otra tool usá @file:nombre en su campo content.',
+              ? 'Para copiar o editar el xlsx usá xlsx_copy (copia exacta).'
+              : null,
+          attachHint: 'Para adjuntar el binario a otra tool usá @file:<nombre> en su campo content.',
         };
       },
     }),

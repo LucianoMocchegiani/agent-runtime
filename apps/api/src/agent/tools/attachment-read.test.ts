@@ -32,9 +32,10 @@ test('attachment_read devuelve error claro con nombres disponibles si no existe 
   assert.match(String(result.error), /CV\.docx/);
 });
 
-test('attachment_read devuelve nombre, mediaType y hint de @file: para el adjunto', async () => {
+test('attachment_read devuelve nombre, mediaType, copyHint de docx y attachHint con @file:', async () => {
   const result = await executeRead('CV.docx');
   assert.equal(result.name, 'CV.docx');
   assert.match(String(result.mediaType), /wordprocessingml/);
-  assert.match(String(result.hint), /@file:CV\.docx/);
+  assert.match(String(result.copyHint), /docx_copy/);
+  assert.match(String(result.attachHint), /@file:CV\.docx|@file:<nombre>/);
 });
