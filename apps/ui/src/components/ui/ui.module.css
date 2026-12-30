@@ -19,7 +19,7 @@
 .primaryButton:disabled { opacity: .5; cursor: not-allowed; }
 
 .confirmMessage { margin: 14px 0; color: var(--text); font-size: 14px; }
-.confirmActions { display: flex; justify-content: flex-end; gap: 10px; }
+.confirmActions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 
 .hint { margin: 6px 0 0; color: var(--text-muted); font-size: 12px; }
 .formError { color: var(--error-text); font-size: 13px; }
@@ -27,6 +27,14 @@
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
 .gridEmpty { color: var(--text-muted); font-size: 13px; }
+
+/* CronBuilder */
+.builderRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.linkButton { padding: 4px 0; color: var(--text-muted); background: none; border: none; cursor: pointer; font-size: 12px; text-decoration: underline; }
+.linkButton:hover { color: var(--text); }
+.dayPicker { display: flex; gap: 6px; margin-top: 8px; }
+.dayChip { width: 30px; height: 30px; padding: 0; color: var(--text-muted); background: transparent; border: 1px solid var(--border-input); border-radius: 999px; cursor: pointer; }
+.dayChipActive { color: #07131a; background: var(--accent); border-color: var(--accent); }
 
 /* Tooltip por CSS puro (data-tip) */
 .iconButton[data-tip]::after,
