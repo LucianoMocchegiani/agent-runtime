@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import uiStyles from './ui.module.css';
 
 const DAY_ORDER = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
@@ -9,7 +9,7 @@ export function describeCron(cron) {
   if (parts.length !== 5) return 'Formato: min hora día-mes mes día-semana (5 campos)';
   const [min, hour, , , dow] = parts;
   const time = `${hour.padStart(2, '0')}:${min.padStart(2, '0')}`;
-  if (hour.startsWith('*/')) return `Cada ${hour.slice(2)} hs a las ${time}`;
+  if (hour.startsWith('*/')) return `Cada ${hour.slice(2)} hs`;
   if (dow === '1-5') return `Días de semana a las ${time}`;
   if (dow === '*') return `Todos los días a las ${time}`;
   if (/^[0-7](,[0-7])*$/.test(dow)) {
@@ -40,12 +40,16 @@ export default function CronBuilder({ value, onChange }) {
   const [advanced, setAdvanced] = useState(false);
 
   const generated = buildCron({ mode, intervalHours, time, days });
-  const effective = advanced ? value : generated;
+
+  // El asistente sincroniza el cron con el form; el modo avanzado lo maneja el usuario.
+  useEffect(() => {
+    if (!advanced && generated) onChange(generated);
+  }, [advanced, generated]);
 
   if (advanced) {
     return (
       <div>
-        <input value={value} onChange={e => onChange(e.target.value)} placeholder="0 */4 * * 1-5" />
+        <input className={uiStyles.input} value={value} onChange={e => onChange(e.target.value)} placeholder="0 */4 * * 1-5" />
         <p className={uiStyles.hint}>{describeCron(value)}</p>
         <button type="button" className={uiStyles.linkButton} onClick={() => setAdvanced(false)}>Usar el asistente</button>
       </div>
@@ -54,19 +58,19 @@ export default function CronBuilder({ value, onChange }) {
 
   return (
     <div>
-      <select value={mode} onChange={e => setMode(e.target.value)}>
+      <select className={uiStyles.input} value={mode} onChange={e => setMode(e.target.value)}>
         <option value="interval">Cada ciertas horas</option>
         <option value="daily">Todos los días</option>
         <option value="weekdays">Días de semana</option>
         <option value="weekly">Días específicos</option>
       </select>
       {mode === 'interval' && (
-        <select value={intervalHours} onChange={e => setIntervalHours(Number(e.target.value))}>
+        <select className={uiStyles.input} value={intervalHours} onChange={e => setIntervalHours(Number(e.target.value))}>
           {[1, 2, 4, 6, 8, 12].map(h => <option key={h} value={h}>Cada {h} horas</option>)}
         </select>
       )}
       {mode !== 'interval' && (
-        <input type="time" value={time} onChange={e => setTime(e.target.value)} />
+        <input className={uiStyles.input} type="time" value={time} onChange={e => setTime(e.target.value)} />
       )}
       {mode === 'weekly' && (
         <div className={uiStyles.dayPicker}>
@@ -82,8 +86,8 @@ export default function CronBuilder({ value, onChange }) {
           ))}
         </div>
       )}
-      <p className={uiStyles.hint}>{describeCron(effective)}</p>
-      <button type="button" className={uiStyles.linkButton} onClick={() => { onChange(generated); setAdvanced(true); }}>Modo avanzado (cron)</button>
+      <p className={uiStyles.hint}>{describeCron(value)}</p>
+      <button type="button" className={uiStyles.linkButton} onClick={() => setAdvanced(true)}>Modo avanzado (cron)</button>
     </div>
   );
 }
