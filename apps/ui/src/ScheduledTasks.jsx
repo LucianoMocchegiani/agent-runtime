@@ -3,6 +3,11 @@ import client from './client.js';
 import Icon from './Icon.jsx';
 import sharedStyles from './admin-memory.module.css';
 import styles from './ScheduledTasks.module.css';
+import Modal from './components/ui/Modal.jsx';
+import ConfirmDialog from './components/ui/ConfirmDialog.jsx';
+import Grid from './components/ui/Grid.jsx';
+import TaskForm from './components/ui/TaskForm.jsx';
+import { describeCron } from './components/ui/CronBuilder.jsx';
 
 const emptyDraft = {
   name: '',
@@ -13,28 +18,15 @@ const emptyDraft = {
   agentProfileId: '',
 };
 
-const MAX_FILES = 5;
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const SUPPORTED_FILE_TYPES = [
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/pdf',
-];
-
-function fileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Archivo inválido'));
-    reader.onerror = () => reject(reader.error ?? new Error('No se pudo leer el archivo'));
-    reader.readAsDataURL(file);
-  });
-}
-
 export default function ScheduledTasks({ onBack, onOpenConversation }) {
   const [tasks, setTasks] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [runsByTask, setRunsByTask] = useState({});
   const [draft, setDraft] = useState(emptyDraft);
+  const [editingId, setEditingId] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState(null);
+  const [runsTask, setRunsTask] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -57,49 +49,42 @@ export default function ScheduledTasks({ onBack, onOpenConversation }) {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  async function addFiles(event) {
-    const selected = [...(event.target.files ?? [])];
-    event.target.value = '';
-    if (!selected.length) return;
-    setError('');
-    const accepted = selected.filter(file => {
-      if (!SUPPORTED_FILE_TYPES.includes(file.type)) {
-        setError('Formato no compatible. Adjuntá archivos XLSX, DOCX o PDF.');
-        return false;
-      }
-      if (file.size > MAX_FILE_SIZE) {
-        setError(`El archivo ${file.name || ''} supera el límite de 10 MB.`.trim());
-        return false;
-      }
-      return true;
+  function startCreate() {
+    setDraft(current => ({ ...emptyDraft, agentProfileId: current.agentProfileId }));
+    setEditingId(null);
+    setCreating(true);
+  }
+
+  function startEdit(task) {
+    setDraft({
+      name: task.name,
+      prompt: task.prompt ?? '',
+      attachments: [],
+      cronExpression: task.cron_expression,
+      timezone: task.timezone,
+      agentProfileId: task.agent_profile_id ?? '',
     });
-    if (!accepted.length) return;
-    const remaining = Math.max(0, MAX_FILES - draft.attachments.length);
-    if (remaining === 0) {
-      setError(`Podés adjuntar hasta ${MAX_FILES} archivos.`);
-      return;
-    }
-    const loaded = await Promise.all(accepted.slice(0, remaining).map(async file => ({
-      dataUrl: await fileAsDataUrl(file),
-      mediaType: file.type,
-      name: file.name || 'archivo',
-    })));
-    setDraft(current => ({ ...current, attachments: [...current.attachments, ...loaded] }));
+    setEditingId(task.id);
+    setCreating(true);
   }
 
-  function removeAttachment(index) {
-    setDraft(current => ({ ...current, attachments: current.attachments.filter((_, i) => i !== index) }));
-  }
+  function closeForm() { setCreating(false); setEditingId(null); }
 
-  async function create() {
-    setBusy('create'); setError(''); setNotice('');
+  async function submitForm() {
+    setBusy('form'); setError(''); setNotice('');
     try {
-      const created = await client.scheduledTasks.create(draft);
-      setNotice(`Tarea “${created.name}” creada.`);
-      setDraft(current => ({ ...emptyDraft, agentProfileId: current.agentProfileId }));
+      const payload = { name: draft.name, prompt: draft.prompt, cronExpression: draft.cronExpression, timezone: draft.timezone, agentProfileId: draft.agentProfileId };
+      if (editingId) {
+        await client.scheduledTasks.patch(editingId, payload);
+        setNotice(`Tarea “${draft.name}” actualizada.`);
+      } else {
+        await client.scheduledTasks.create(draft);
+        setNotice(`Tarea “${draft.name}” creada.`);
+      }
+      closeForm();
       await refresh();
     } catch (err) {
-      setError(err.message || 'No se pudo crear la tarea.');
+      setError(err.message || 'No se pudo guardar la tarea.');
     } finally { setBusy(''); }
   }
 
@@ -113,22 +98,25 @@ export default function ScheduledTasks({ onBack, onOpenConversation }) {
     } finally { setBusy(''); }
   }
 
-  async function remove(task) {
-    setBusy(task.id); setError(''); setNotice('');
+  async function confirmRemove() {
+    const task = deleting;
+    setBusy('delete'); setError(''); setNotice('');
     try {
       await client.scheduledTasks.delete(task.id);
       setNotice(`Tarea “${task.name}” eliminada.`);
+      setDeleting(null);
       await refresh();
     } catch (err) {
       setError(err.message || 'No se pudo eliminar la tarea.');
     } finally { setBusy(''); }
   }
 
-  async function showRuns(task) {
+  async function openRuns(task) {
     setBusy(`runs:${task.id}`); setError('');
     try {
       const runs = await client.scheduledTasks.runs(task.id);
       setRunsByTask(current => ({ ...current, [task.id]: runs }));
+      setRunsTask(task);
     } catch (err) {
       setError(err.message || 'No se pudieron cargar las ejecuciones.');
     } finally { setBusy(''); }
@@ -142,79 +130,94 @@ export default function ScheduledTasks({ onBack, onOpenConversation }) {
           <h1>Tareas programadas</h1>
           <p className={styles.intro}>Programá un prompt para que se ejecute en horarios definidos. El resultado queda en su propia conversación.</p>
         </div>
-        <button type="button" className={sharedStyles.secondaryButton} onClick={onBack}>Volver al chat</button>
+        <div className={styles.headerActions}>
+          <button type="button" className={sharedStyles.primaryButton} onClick={startCreate}><Icon name="plus" /> Nueva tarea</button>
+          <button type="button" className={sharedStyles.secondaryButton} onClick={onBack}>Volver al chat</button>
+        </div>
       </header>
 
       {error && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{error}</div>}
       {notice && <div className={`${sharedStyles.notice} ${styles.notice}`} role="status">{notice}</div>}
 
-      <section className={`${sharedStyles.surface} ${styles.card}`}>
-        <h2>Nueva tarea</h2>
-        <label className={sharedStyles.field}>Nombre
-          <input value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} placeholder="Reporte de las 16" maxLength={120} />
-        </label>
-        <label className={sharedStyles.field}>Prompt
-          <textarea rows={3} value={draft.prompt} onChange={e => setDraft({ ...draft, prompt: e.target.value })} placeholder="Revisá los pendientes y resumí lo importante." />
-        </label>
-        <label className={sharedStyles.field}>Expresión cron (5 campos)
-          <input value={draft.cronExpression} onChange={e => setDraft({ ...draft, cronExpression: e.target.value })} placeholder="0 */4 * * 1-5" />
-        </label>
-        <label className={sharedStyles.field}>Zona horaria
-          <input value={draft.timezone} onChange={e => setDraft({ ...draft, timezone: e.target.value })} placeholder="America/Argentina/Buenos_Aires" />
-        </label>
-        <label className={sharedStyles.field}>Archivos (opcional · XLSX, DOCX o PDF, hasta 5)
-          <input type="file" multiple accept=".xlsx,.docx,.pdf" onChange={e => void addFiles(e)} />
-        </label>
-        {draft.attachments.length > 0 && (
-          <ul className={styles.runs}>
-            {draft.attachments.map((file, index) => (
-              <li key={`${file.name}-${index}`}>
-                {file.name}{' '}
-                <button type="button" className={sharedStyles.secondaryButton} onClick={() => removeAttachment(index)}><Icon name="close" /></button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <label className={sharedStyles.field}>Perfil
-          <select value={draft.agentProfileId} onChange={e => setDraft({ ...draft, agentProfileId: e.target.value })}>
-            {profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
-          </select>
-        </label>
-        <button type="button" className={sharedStyles.primaryButton} onClick={() => void create()} disabled={busy === 'create' || !draft.name.trim() || !draft.prompt.trim() || !draft.agentProfileId}>
-          {busy === 'create' ? 'Creando…' : 'Crear tarea'}
-        </button>
-      </section>
-
-      {loading ? <p className={styles.state} role="status">Cargando tareas…</p> : tasks.length === 0 ? (
-        <p className={styles.state}>No hay tareas programadas.</p>
-      ) : tasks.map(task => (
-        <section className={`${sharedStyles.surface} ${styles.card}`} key={task.id} aria-busy={busy === task.id}>
-          <div className={styles.taskHead}>
-            <div>
-              <h2>{task.name}</h2>
-              <p className={styles.meta}>{task.cron_expression} · {task.timezone} · {task.enabled ? 'activa' : 'pausada'}</p>
+      {loading ? <p className={styles.state} role="status">Cargando tareas…</p> : (
+        <Grid
+          items={tasks}
+          emptyMessage="No hay tareas programadas."
+          renderCard={(task) => (
+            <section className={`${sharedStyles.surface} ${styles.card}`} key={task.id} aria-busy={busy === task.id}>
+              <div className={styles.cardTop}>
+                <h2>{task.name}</h2>
+                <span className={`${styles.badge} ${task.enabled ? styles.badgeActive : styles.badgePaused}`}>
+                  {task.enabled ? 'activa' : 'pausada'}
+                </span>
+              </div>
+              <p className={styles.meta}>{describeCron(task.cron_expression)} · {task.timezone}</p>
               <p className={styles.meta}>Próxima: {task.next_run_at ? new Date(task.next_run_at).toLocaleString('es-AR') : '—'}</p>
               {task.last_run && (
                 <p className={styles.meta}>Última: {task.last_run.status} ({new Date(task.last_run.scheduled_for).toLocaleString('es-AR')}){task.last_run.error_code ? ` · ${task.last_run.error_code}` : ''}</p>
               )}
-            </div>
-            <div className={styles.actions}>
-              <button type="button" className={sharedStyles.secondaryButton} onClick={() => onOpenConversation(task.conversation_id)}>Abrir conversación</button>
-              <button type="button" className={sharedStyles.secondaryButton} onClick={() => void toggle(task)} disabled={busy === task.id}>{task.enabled ? 'Pausar' : 'Activar'}</button>
-              <button type="button" className={sharedStyles.secondaryButton} onClick={() => void showRuns(task)} disabled={busy === `runs:${task.id}`}>Ejecuciones</button>
-              <button type="button" className={sharedStyles.secondaryButton} onClick={() => void remove(task)} disabled={busy === task.id}><Icon name="close" /></button>
-            </div>
-          </div>
-          {runsByTask[task.id] && (
-            <ul className={styles.runs}>
-              {runsByTask[task.id].length === 0 && <li>Sin ejecuciones todavía.</li>}
-              {runsByTask[task.id].map(run => (
-                <li key={run.id}>{run.status} · {new Date(run.scheduledFor).toLocaleString('es-AR')}{run.errorCode ? ` · ${run.errorCode}` : ''}</li>
+              <div className={styles.actions}>
+                <button type="button" className={sharedStyles.secondaryButton} onClick={() => onOpenConversation(task.conversation_id)}><Icon name="chat" /> Conversación</button>
+                <button type="button" className={sharedStyles.secondaryButton} onClick={() => void openRuns(task)} disabled={busy === `runs:${task.id}`}><Icon name="task" /> Ejecuciones</button>
+                <span className={styles.iconActions}>
+                  <button type="button" className={styles.iconAction} aria-label={task.enabled ? 'Pausar' : 'Activar'} data-tip={task.enabled ? 'Pausar' : 'Activar'} onClick={() => void toggle(task)} disabled={busy === task.id}>
+                    <Icon name={task.enabled ? 'pause' : 'play'} />
+                  </button>
+                  <button type="button" className={styles.iconAction} aria-label="Editar" data-tip="Editar" onClick={() => startEdit(task)} disabled={busy === task.id}>
+                    <Icon name="edit" />
+                  </button>
+                  <button type="button" className={`${styles.iconAction} ${styles.iconActionDanger}`} aria-label="Eliminar" data-tip="Eliminar" onClick={() => setDeleting(task)} disabled={busy === task.id}>
+                    <Icon name="trash" />
+                  </button>
+                </span>
+              </div>
+            </section>
+          )}
+        />
+      )}
+
+      {creating && (
+        <Modal title={editingId ? 'Editar tarea' : 'Nueva tarea'} onClose={closeForm}>
+          <TaskForm
+            draft={draft}
+            setDraft={setDraft}
+            profiles={profiles}
+            busy={busy === 'form'}
+            submitLabel={editingId ? 'Guardar cambios' : 'Crear tarea'}
+            onSubmit={() => void submitForm()}
+            onCancel={closeForm}
+          />
+        </Modal>
+      )}
+
+      {deleting && (
+        <ConfirmDialog
+          title="Eliminar tarea"
+          message={`¿Eliminar la tarea “${deleting.name}”? Esta acción también elimina su conversación y no se puede deshacer.`}
+          confirmLabel="Eliminar"
+          danger
+          busy={busy === 'delete'}
+          onConfirm={() => void confirmRemove()}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
+
+      {runsTask && (
+        <Modal title={`Ejecuciones · ${runsTask.name}`} onClose={() => setRunsTask(null)}>
+          {(runsByTask[runsTask.id] ?? []).length === 0 ? (
+            <p className={styles.meta}>Sin ejecuciones todavía.</p>
+          ) : (
+            <ul className={styles.runsList}>
+              {runsByTask[runsTask.id].map(run => (
+                <li key={run.id}>
+                  <span className={`${styles.badge} ${run.status === 'succeeded' ? styles.badgeActive : run.status === 'failed' ? styles.badgePaused : ''}`}>{run.status}</span>
+                  {' '}{new Date(run.scheduledFor).toLocaleString('es-AR')}{run.errorCode ? ` · ${run.errorCode}` : ''}
+                </li>
               ))}
             </ul>
           )}
-        </section>
-      ))}
+        </Modal>
+      )}
     </main>
   );
 }

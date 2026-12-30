@@ -1,10 +1,19 @@
 .tasksPage { display: flex; flex-direction: column; gap: 14px; }
 .tasksHeader { margin-bottom: 4px; }
 .intro { max-width: 70ch; margin: 6px 0 0; color: var(--text-muted); font-size: 13px; }
-.card { display: flex; flex-direction: column; gap: 4px; }
-.card h2 { margin: 0 0 6px; font-size: 16px; }
+.headerActions { display: flex; gap: 10px; }
 .state { color: var(--text-muted); font-size: 13px; }
-.taskHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.card { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.card h2 { margin: 0; font-size: 16px; }
+.cardTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .meta { margin: 2px 0 0; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.runs { margin: 10px 0 0; padding-left: 18px; color: var(--text-muted); font-size: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.iconActions { display: inline-flex; gap: 6px; }
+.iconAction { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; color: var(--text-muted); background: transparent; border: 1px solid var(--border-input); border-radius: var(--radius-sm); cursor: pointer; }
+.iconAction:hover { color: var(--text); border-color: var(--accent); }
+.iconAction:disabled { opacity: .45; cursor: not-allowed; }
+.iconActionDanger:hover { color: var(--error-text); border-color: var(--error-text); }
+.badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 650; border: 1px solid var(--border); }
+.badgeActive { color: #a5e6ac; background: rgba(67, 160, 71, .12); border-color: rgba(67, 160, 71, .4); }
+.badgePaused { color: var(--text-muted); background: rgba(255, 255, 255, .05); }
+.runsList { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; color: var(--text-muted); font-size: 13px; }
