@@ -12,12 +12,12 @@ import {
   selectModelContext,
   shrinkToolContent,
 } from '../window/index.js';
-import { extractFileText, extractDocxStyle, extractDocxStyleList, formatDocxStyleList, FILE_MEDIA_TYPES } from '../../files/office.js';
+import { ATTACHMENT_MANIFEST_NOTE } from '../tools/attachment-note.js';
 
 /** Imagen temporal recibida para el turno; sus bytes no se persisten en Memory. */
 export type IncomingImage = { data: Uint8Array; mediaType: string };
 
-/** Archivo temporal adjunto al turno; se extrae su texto, no se persiste. */
+/** Archivo temporal adjunto al turno; no entra al contexto: el modelo lo lee con attachment_read. */
 export type IncomingFile = { data: Uint8Array; mediaType: string; name: string };
 
 type ContextRuntimeSettings = Pick<RuntimeSettings,
@@ -240,27 +240,12 @@ export async function prepareTurnContext(params: {
   });
   const messages = selection.messages;
   const files = params.files ?? [];
+  // Solo un manifiesto: los bytes y el texto extraído no entran al contexto.
+  // El modelo lee el contenido con la tool attachment_read y pasa el binario con @file:<nombre>.
   let filesText = '';
   if (files.length > 0) {
-    const parts = [];
-    for (const file of files) {
-      const text = await extractFileText(file.data, file.mediaType);
-      const style = file.mediaType === FILE_MEDIA_TYPES.docx ? extractDocxStyle(file.data) : null;
-      const styleList = file.mediaType === FILE_MEDIA_TYPES.docx ? extractDocxStyleList(file.data) : null;
-      const styleNote = [
-        style ? `\nEstilo del documento (pasalo como "style" si regenerás un docx): ${JSON.stringify(style)}` : '',
-        styleList?.length
-          ? `\nEstilos de párrafo que usa el documento (usá su id en paragraphs[].style; podés cambiarlos en styles):\n${formatDocxStyleList(styleList)}`
-          : '',
-        file.mediaType === FILE_MEDIA_TYPES.docx
-          ? '\nPara copiar o editar el docx usá docx_copy (copia exacta, mismo formato): `replace: [{from, to, format?}]` cambia texto —`from` copialo tal cual figura arriba aunque traiga `__negrita__`, `# `, `- ` o `\*` (se limpian solos); puede cruzar párrafos con \\n; `to: ""` borra—, `insert: [{after, text, format?}]` agrega párrafos después de un texto y `append` al final. No rearmes el documento con file_create si pide una copia o un cambio. Si el `__texto__` del markdown de arriba es una negrita real del original, en file_create va como run `bold: true`, no como `**`. Copiá el texto tal cual, sin reescribirlo ni corregirlo.'
-          : file.mediaType === FILE_MEDIA_TYPES.xlsx
-            ? '\nPara copiar o editar el xlsx usá xlsx_copy (copia exacta, mismas hojas y formato): `replace: [{from, to}]` cambia el texto de una celda y `append` agrega filas al final de la primera hoja. No rearmes la planilla con file_create si solo pide una copia o un cambio.'
-            : '',
-      ].join('');
-      parts.push(`Archivo adjunto «${file.name}» (${file.mediaType}):\n${text || '(sin texto extraíble)'}${styleNote}`);
-    }
-    filesText = parts.join('\n\n');
+    const manifest = files.map((file) => `- ${file.name} (${file.mediaType})`).join('\n');
+    filesText = `Archivos adjuntos al mensaje actual:\n${manifest}\n${ATTACHMENT_MANIFEST_NOTE}`;
   }
   if (images.length > 0 || filesText) {
     const lastUserIndex = messages.map((message) => message.role).lastIndexOf('user');
