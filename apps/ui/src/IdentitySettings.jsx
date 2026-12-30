@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import styles from './IdentitySettings.module.css';
 import sharedStyles from './admin-memory.module.css';
+import { useToast } from './components/ui/ToastProvider.jsx';
 import { clearStoredBearerToken, getAuthSession, setStoredBearerToken } from './authToken.js';
 
 export default function IdentitySettings({ onBack, onBearerChange }) {
@@ -8,8 +9,8 @@ export default function IdentitySettings({ onBack, onBearerChange }) {
   const [isLoading, setIsLoading] = useState(true);
   const [tokenDraft, setTokenDraft] = useState('');
   const [refreshTokenDraft, setRefreshTokenDraft] = useState('');
-  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const toast = useToast();
 
   useEffect(() => {
     let active = true;
@@ -22,8 +23,6 @@ export default function IdentitySettings({ onBack, onBearerChange }) {
 
   async function saveToken(event) {
     event.preventDefault();
-    setNotice('');
-    setError('');
     const hasRefreshToken = Boolean(refreshTokenDraft.trim());
     try {
       await setStoredBearerToken(tokenDraft, refreshTokenDraft);
@@ -31,24 +30,22 @@ export default function IdentitySettings({ onBack, onBearerChange }) {
       setRefreshTokenDraft('');
       setIsConfigured(true);
       onBearerChange?.();
-      setNotice(hasRefreshToken ? 'Access y refresh token validados/guardados en cookies HttpOnly; la renovación será automática.' : 'Bearer validado y guardado en una cookie HttpOnly. Sin refresh token, tendrás que volver a iniciar sesión al vencer.');
+      toast.success(hasRefreshToken ? 'Access y refresh token validados/guardados en cookies HttpOnly; la renovación será automática.' : 'Bearer validado y guardado en una cookie HttpOnly. Sin refresh token, tendrás que volver a iniciar sesión al vencer.');
     } catch (saveError) {
-      setError(saveError.message || 'No se pudo guardar el Bearer.');
+      toast.error(saveError.message || 'No se pudo guardar el Bearer.');
     }
   }
 
   async function clearToken() {
-    setNotice('');
-    setError('');
     try {
       await clearStoredBearerToken();
       setTokenDraft('');
       setRefreshTokenDraft('');
       setIsConfigured(false);
       onBearerChange?.();
-      setNotice('Sesión cerrada. Las próximas solicitudes usarán el acceso anónimo.');
+      toast.success('Sesión cerrada. Las próximas solicitudes usarán el acceso anónimo.');
     } catch (clearError) {
-      setError(clearError.message || 'No se pudo cerrar la sesión.');
+      toast.error(clearError.message || 'No se pudo cerrar la sesión.');
     }
   }
 
@@ -114,7 +111,6 @@ export default function IdentitySettings({ onBack, onBearerChange }) {
         </form>
 
         <p className={styles.warning}>La cookie es inaccesible para JavaScript, lo que reduce el riesgo de robo del token por XSS. Una vulnerabilidad XSS aún podría realizar acciones desde esta sesión mientras la página esté abierta. Cerrar sesión elimina la cookie de Runtime, pero no revoca la sesión en workspace-mcp.</p>
-        {notice && <p className={sharedStyles.notice} role="status">{notice}</p>}
         {error && <p className={sharedStyles.error} role="alert">{error}</p>}
       </section>
     </main>
