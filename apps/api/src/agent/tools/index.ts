@@ -4,7 +4,7 @@ import { buildAttachmentReadTools } from './attachment-read.js';
 import { buildConversationTools } from './conversations.js';
 import type { AgentToolContext } from './context.js';
 import { buildDelegationTools } from './delegations.js';
-import { buildFileTools } from './files.ts';
+import { buildFileTools } from './files.js';
 import { buildImageTools } from './images.js';
 import { buildMemoryTools } from './memory.js';
 import { buildObjectiveTools } from './objectives.js';
