@@ -3,6 +3,7 @@ import client from './client.js';
 import useCursorPagination from './useCursorPagination.js';
 import sharedStyles from './admin-memory.module.css';
 import styles from './ImageLibrary.module.css';
+import EmptyState from './components/ui/EmptyState.jsx';
 
 function fileExtension(mediaType) {
   if (mediaType === 'application/pdf') return 'pdf';
@@ -44,7 +45,12 @@ export default function FileLibrary({ onBack, onOpenConversation, onUseFile }) {
 
       {loadState === 'loading' && <p className={styles.state} role="status">Cargando archivos…</p>}
       {loadState === 'error' && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{loadError}<button type="button" className={sharedStyles.secondaryButton} onClick={() => setReloadKey(key => key + 1)}>Reintentar</button></div>}
-      {loadState === 'ready' && items.length === 0 && <p className={styles.state}>Todavía no hay archivos generados.</p>}
+      {loadState === 'ready' && items.length === 0 && (
+        <EmptyState
+          title="Todavía no hay archivos generados"
+          hint="Los archivos que el agente cree en tus conversaciones van a aparecer acá."
+        />
+      )}
 
       {loadState === 'ready' && items.length > 0 && (
         <ul className={styles.grid}>
