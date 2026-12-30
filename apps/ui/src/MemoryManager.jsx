@@ -8,6 +8,14 @@ import sharedStyles from './admin-memory.module.css';
 
 import styles from './MemoryManager.module.css';
 
+import Modal from './components/ui/Modal.jsx';
+
+import ConfirmDialog from './components/ui/ConfirmDialog.jsx';
+
+import Grid from './components/ui/Grid.jsx';
+
+import PreferenceForm from './components/ui/PreferenceForm.jsx';
+
 import { useToast } from './components/ui/ToastProvider.jsx';
 
 const emptyDraft = { preference: '', activationCondition: '', category: '' };
@@ -16,13 +24,17 @@ export default function MemoryManager({ onBack }) {
   const [draft, setDraft] = useState(emptyDraft);
   const [editingId, setEditingId] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [deleting, setDeleting] = useState(null);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const toast = useToast();
+
   const fetchPreferences = useCallback(({ limit, cursor }) => client.preferences.listPage({
     limit,
     ...(cursor ? { cursor } : {}),
   }), []);
+
   const {
     items,
     setItems,
@@ -42,22 +54,29 @@ export default function MemoryManager({ onBack }) {
     rootMargin: '160px',
   });
 
-  function startEdit(item) {
-    setEditingId(item.id);
+  function openCreate() {
+    setDraft(emptyDraft);
+    setEditingId(null);
+    setFormOpen(true);
+  }
+
+  function openEdit(item) {
     setDraft({
       preference: item.preference,
       activationCondition: item.activationCondition,
       category: item.category ?? '',
     });
+    setEditingId(item.id);
+    setFormOpen(true);
   }
 
-  function resetForm() {
+  function closeForm() {
+    setFormOpen(false);
     setEditingId(null);
-    setDraft(emptyDraft);
   }
 
   async function handleSubmit(event) {
-    event.preventDefault();
+    if (event) event.preventDefault();
     setBusy(true);
     const originalId = editingId;
     try {
@@ -76,7 +95,7 @@ export default function MemoryManager({ onBack }) {
         }
       }
       setItems(current => [saved, ...current.filter(item => item.id !== saved.id && !(originalDeleted && item.id === originalId))]);
-      resetForm();
+      closeForm();
       if (originalId && !originalDeleted) toast.error('La nueva versión se guardó, pero no se pudo borrar la anterior. Ambas quedaron en la lista; podés borrar la anterior desde ahí.');
       else if (originalId) toast.success('Preferencia actualizada.');
       else toast.success('Preferencia guardada.');
@@ -87,18 +106,18 @@ export default function MemoryManager({ onBack }) {
     }
   }
 
-  async function handleDelete(item) {
-    if (!window.confirm(`¿Borrar esta preferencia?\n\n“${item.preference}”`)) return;
+  async function confirmRemove() {
+    const item = deleting;
     setBusy(true);
     try {
       await client.preferences.delete(item.id);
       setItems(current => current.filter(preference => preference.id !== item.id));
-      if (editingId === item.id) resetForm();
       toast.success('Preferencia borrada. Las conversaciones y los resúmenes no se modificaron.');
     } catch (deleteFailure) {
       toast.error(deleteFailure.message || 'No se pudo borrar la preferencia.');
     } finally {
       setBusy(false);
+      setDeleting(null);
     }
   }
 
@@ -110,7 +129,10 @@ export default function MemoryManager({ onBack }) {
           <h1>Preferencias guardadas</h1>
           <p className={styles.intro}>Revisá qué preferencias persistentes usa el agente, cuándo se aplican y borrá las que ya no correspondan.</p>
         </div>
-        <button type="button" className={sharedStyles.secondaryButton} onClick={onBack}>Volver al chat</button>
+        <div className={styles.headerActions}>
+          <button type="button" className={sharedStyles.primaryButton} onClick={openCreate}>+ Nueva preferencia</button>
+          <button type="button" className={sharedStyles.secondaryButton} onClick={onBack}>Volver al chat</button>
+        </div>
       </header>
 
       <section className={`${sharedStyles.surface} ${styles.explainer}`} aria-label="Qué datos persisten">
@@ -121,54 +143,60 @@ export default function MemoryManager({ onBack }) {
         </ul>
       </section>
 
-      <div className={styles.columns}>
-        <section className={`${sharedStyles.surface} ${styles.card}`} aria-labelledby="memory-preferences-title">
-          <div className={styles.sectionHeading}>
-            <h2 id="memory-preferences-title">Tus preferencias</h2>
-            <button type="button" className={sharedStyles.secondaryButton} onClick={() => setReloadKey(key => key + 1)} disabled={loadState === 'loading'}>Actualizar</button>
-          </div>
-          {loadState === 'loading' && <p className={styles.state} role="status">Cargando preferencias…</p>}
-          {loadState === 'error' && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{loadError}<button type="button" className={sharedStyles.secondaryButton} onClick={() => setReloadKey(key => key + 1)}>Reintentar</button></div>}
-          {loadState === 'ready' && items.length === 0 && <p className={styles.state}>Todavía no hay preferencias guardadas.</p>}
-          {loadState === 'ready' && items.length > 0 && <ul className={styles.list}>
-            {items.map(item => <li key={item.id} className={styles.item}>
-              <div className={styles.itemContent}>
-                <h3>{item.preference}</h3>
-                <p><strong>Se aplica cuando:</strong> {item.activationCondition}</p>
+      {loadState === 'loading' && <p className={styles.state} role="status">Cargando preferencias…</p>}
+
+      {loadState === 'error' && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{loadError}<button type="button" className={sharedStyles.secondaryButton} onClick={() => setReloadKey(key => key + 1)}>Reintentar</button></div>}
+
+      {loadState === 'ready' && (
+        <Grid
+          items={items}
+          emptyMessage="Todavía no hay preferencias guardadas."
+          renderCard={(item) => (
+            <section className={`${sharedStyles.surface} ${styles.card}`} key={item.id}>
+              <div className={styles.cardTop}>
+                <h2>{item.preference}</h2>
                 {item.category && <span className={styles.category}>{item.category}</span>}
               </div>
-              <div className={styles.itemActions}>
-                <button type="button" className={sharedStyles.secondaryButton} onClick={() => startEdit(item)} disabled={busy}>Editar</button>
-                <button type="button" className={styles.deleteButton} onClick={() => handleDelete(item)} disabled={busy}>Borrar</button>
+              <p className={styles.meta}><strong>Se aplica cuando:</strong> {item.activationCondition}</p>
+              <div className={styles.cardActions}>
+                <button type="button" className={sharedStyles.secondaryButton} onClick={() => openEdit(item)} disabled={busy}>Editar</button>
+                <button type="button" className={styles.deleteButton} onClick={() => setDeleting(item)} disabled={busy}>Borrar</button>
               </div>
-            </li>)}
-          </ul>}
-          {loadState === 'ready' && items.length > 0 && <div ref={paginationSentinelRef} className={styles.paginationSentinel} aria-hidden="true" />}
-          {loadingMore && <p className={styles.state} role="status">Cargando más preferencias…</p>}
-          {loadMoreError && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{loadMoreError}<button type="button" className={sharedStyles.secondaryButton} onClick={() => void loadMore()}>Reintentar</button></div>}
-        </section>
+            </section>
+          )}
+        />
+      )}
 
-        <section className={`${sharedStyles.surface} ${styles.card}`} aria-labelledby="memory-form-title">
-          <h2 id="memory-form-title">{editingId ? 'Editar preferencia' : 'Agregar preferencia'}</h2>
-          <p className={styles.formHelp}>Describí la preferencia y en qué situaciones debería tenerse en cuenta.</p>
-          <form onSubmit={handleSubmit}>
-            <label className={`${sharedStyles.field} ${styles.field}`}>Preferencia
-              <textarea required minLength={1} maxLength={4000} value={draft.preference} onChange={event => setDraft(current => ({ ...current, preference: event.target.value }))} placeholder="Por ejemplo: Prefiero respuestas breves y con ejemplos." />
-            </label>
-            <label className={`${sharedStyles.field} ${styles.field}`}>Cuándo se aplica
-              <textarea required minLength={1} maxLength={2000} value={draft.activationCondition} onChange={event => setDraft(current => ({ ...current, activationCondition: event.target.value }))} placeholder="Por ejemplo: Al explicar temas técnicos." />
-            </label>
-            <label className={`${sharedStyles.field} ${styles.field}`}>Categoría <span className={styles.optional}>(opcional)</span>
-              <input maxLength={120} value={draft.category} onChange={event => setDraft(current => ({ ...current, category: event.target.value }))} placeholder="Estilo, trabajo, accesibilidad…" />
-            </label>
-            <div className={styles.formActions}>
-              {editingId && <button type="button" className={sharedStyles.secondaryButton} onClick={resetForm} disabled={busy}>Cancelar edición</button>}
-              <button type="submit" className={sharedStyles.primaryButton} disabled={busy || !draft.preference.trim() || !draft.activationCondition.trim()}>{busy ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Guardar preferencia'}</button>
-            </div>
-          </form>
-          {error && <p className={`${sharedStyles.error} ${styles.error}`} role="alert">{error}</p>}
-        </section>
-      </div>
+      {loadState === 'ready' && items.length > 0 && <div ref={paginationSentinelRef} className={styles.paginationSentinel} aria-hidden="true" />}
+
+      {loadingMore && <p className={styles.state} role="status">Cargando más preferencias…</p>}
+
+      {loadMoreError && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{loadMoreError}<button type="button" className={sharedStyles.secondaryButton} onClick={() => void loadMore()}>Reintentar</button></div>}
+
+      {formOpen && (
+        <Modal title={editingId ? 'Editar preferencia' : 'Nueva preferencia'} onClose={closeForm}>
+          <PreferenceForm
+            draft={draft}
+            setDraft={setDraft}
+            busy={busy}
+            editing={Boolean(editingId)}
+            onSubmit={() => void handleSubmit()}
+            onCancel={closeForm}
+          />
+        </Modal>
+      )}
+
+      {deleting && (
+        <ConfirmDialog
+          title="Borrar preferencia"
+          message={`¿Borrar “${deleting.preference}”? Las conversaciones y los resúmenes no se modifican.`}
+          confirmLabel="Borrar"
+          danger
+          busy={busy}
+          onConfirm={() => void confirmRemove()}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
     </main>
   );
 }
