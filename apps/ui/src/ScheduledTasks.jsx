@@ -7,6 +7,7 @@ import Modal from './components/ui/Modal.jsx';
 import ConfirmDialog from './components/ui/ConfirmDialog.jsx';
 import Grid from './components/ui/Grid.jsx';
 import TaskForm from './components/ui/TaskForm.jsx';
+import { useToast } from './components/ui/ToastProvider.jsx';
 import { describeCron } from './components/ui/CronBuilder.jsx';
 
 const emptyDraft = {
@@ -30,7 +31,7 @@ export default function ScheduledTasks({ onBack, onOpenConversation }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const toast = useToast();
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -71,54 +72,54 @@ export default function ScheduledTasks({ onBack, onOpenConversation }) {
   function closeForm() { setCreating(false); setEditingId(null); }
 
   async function submitForm() {
-    setBusy('form'); setError(''); setNotice('');
+    setBusy('form');
     try {
       const payload = { name: draft.name, prompt: draft.prompt, cronExpression: draft.cronExpression, timezone: draft.timezone, agentProfileId: draft.agentProfileId };
       if (editingId) {
         await client.scheduledTasks.patch(editingId, payload);
-        setNotice(`Tarea “${draft.name}” actualizada.`);
+        toast.success(`Tarea “${draft.name}” actualizada.`);
       } else {
         await client.scheduledTasks.create(draft);
-        setNotice(`Tarea “${draft.name}” creada.`);
+        toast.success(`Tarea “${draft.name}” creada.`);
       }
       closeForm();
       await refresh();
     } catch (err) {
-      setError(err.message || 'No se pudo guardar la tarea.');
+      toast.error(err.message || 'No se pudo guardar la tarea.');
     } finally { setBusy(''); }
   }
 
   async function toggle(task) {
-    setBusy(task.id); setError(''); setNotice('');
+    setBusy(task.id);
     try {
       await client.scheduledTasks.patch(task.id, { enabled: !task.enabled });
       await refresh();
     } catch (err) {
-      setError(err.message || 'No se pudo cambiar el estado de la tarea.');
+      toast.error(err.message || 'No se pudo cambiar el estado de la tarea.');
     } finally { setBusy(''); }
   }
 
   async function confirmRemove() {
     const task = deleting;
-    setBusy('delete'); setError(''); setNotice('');
+    setBusy('delete');
     try {
       await client.scheduledTasks.delete(task.id);
-      setNotice(`Tarea “${task.name}” eliminada.`);
+      toast.success(`Tarea “${task.name}” eliminada.`);
       setDeleting(null);
       await refresh();
     } catch (err) {
-      setError(err.message || 'No se pudo eliminar la tarea.');
+      toast.error(err.message || 'No se pudo eliminar la tarea.');
     } finally { setBusy(''); }
   }
 
   async function openRuns(task) {
-    setBusy(`runs:${task.id}`); setError('');
+    setBusy(`runs:${task.id}`);
     try {
       const runs = await client.scheduledTasks.runs(task.id);
       setRunsByTask(current => ({ ...current, [task.id]: runs }));
       setRunsTask(task);
     } catch (err) {
-      setError(err.message || 'No se pudieron cargar las ejecuciones.');
+      toast.error(err.message || 'No se pudieron cargar las ejecuciones.');
     } finally { setBusy(''); }
   }
 
@@ -137,7 +138,6 @@ export default function ScheduledTasks({ onBack, onOpenConversation }) {
       </header>
 
       {error && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{error}</div>}
-      {notice && <div className={`${sharedStyles.notice} ${styles.notice}`} role="status">{notice}</div>}
 
       {loading ? <p className={styles.state} role="status">Cargando tareas…</p> : (
         <Grid

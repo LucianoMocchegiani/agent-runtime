@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import client from './client.js';
 import sharedStyles from './admin-memory.module.css';
 import styles from './McpConnections.module.css';
+import { useToast } from './components/ui/ToastProvider.jsx';
 
 export default function McpConnections({ onBack }) {
   const [connections, setConnections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyName, setBusyName] = useState('');
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const toast = useToast();
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -23,26 +24,26 @@ export default function McpConnections({ onBack }) {
     const url = new URL(window.location.href);
     const name = url.searchParams.get('mcp-oauth');
     if (!name) return;
-    if (url.searchParams.get('status') === 'connected') setNotice(`${name} quedó conectado.`);
-    else setError(`No se pudo completar la conexión de ${name}. Revisá la configuración del servidor e intentá de nuevo.`);
+    if (url.searchParams.get('status') === 'connected') toast.success(`${name} quedó conectado.`);
+    else toast.error(`No se pudo completar la conexión de ${name}. Revisá la configuración del servidor e intentá de nuevo.`);
     url.searchParams.delete('mcp-oauth');
     url.searchParams.delete('status');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
-  }, []);
+  }, [toast]);
 
   async function connect(name) {
-    setBusyName(name); setError('');
+    setBusyName(name);
     try { window.location.assign(await client.mcpConnections.authorize(name)); }
-    catch (err) { setError(err.message || `No se pudo conectar ${name}.`); setBusyName(''); }
+    catch (err) { toast.error(err.message || `No se pudo conectar ${name}.`); setBusyName(''); }
   }
 
   async function disconnect(name) {
-    setBusyName(name); setError(''); setNotice('');
+    setBusyName(name);
     try {
       await client.mcpConnections.disconnect(name);
-      setNotice(`${name} quedó desconectado de Runtime.`);
+      toast.success(`${name} quedó desconectado de Runtime.`);
       await refresh();
-    } catch (err) { setError(err.message || `No se pudo desconectar ${name}.`); }
+    } catch (err) { toast.error(err.message || `No se pudo desconectar ${name}.`); }
     finally { setBusyName(''); }
   }
 
@@ -58,7 +59,6 @@ export default function McpConnections({ onBack }) {
       </header>
 
       {error && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{error}</div>}
-      {notice && <div className={`${sharedStyles.notice} ${styles.notice}`} role="status">{notice}</div>}
       {loading ? <p className={styles.state} role="status">Consultando conexiones…</p> : connections.length === 0 ? (
         <section className={`${sharedStyles.surface} ${styles.card}`}>
           <h2>No hay conexiones OAuth configuradas</h2>

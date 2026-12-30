@@ -3,6 +3,7 @@ import client from './client.js';
 import AdminConfigHelp from './AdminConfigHelp.jsx';
 import sharedStyles from './admin-memory.module.css';
 import styles from './AdminConfig.module.css';
+import { useToast } from './components/ui/ToastProvider.jsx';
 
 const TABS = [
   { id: 'Profiles', label: 'Profiles' },
@@ -48,7 +49,7 @@ export default function AdminConfig({ onBack }) {
   const [authTestToken, setAuthTestToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const toast = useToast();
 
   function loadData(data) {
     const needsProvider = Object.keys(data.settings.ai?.providers ?? {}).length === 0;
@@ -57,7 +58,7 @@ export default function AdminConfig({ onBack }) {
     setVersion(data.version);
     setTab(nextTab);
     if (nextTab !== 'Admins') setDraft(JSON.stringify(tabValue(data.settings, nextTab === 'Profiles' ? 'Providers' : nextTab), null, 2));
-    setNotice(`Configuración activa · versión ${data.version}`);
+    if (needsProvider) toast.info('Instalación nueva: no hay proveedores de IA configurados. Agregá una clave y modelos habilitados en Provider.');
   }
 
   async function load(overrideHeader = authHeader) {
@@ -130,12 +131,11 @@ export default function AdminConfig({ onBack }) {
   async function save() {
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       const next = structuredClone(config);
       applyValue(next, tab, JSON.parse(draft));
       loadData(await client.admin.saveRuntimeConfig(authHeader, { version, settings: next }));
-      setNotice('Cambios guardados correctamente.');
+      toast.success('Cambios guardados correctamente.');
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -143,11 +143,10 @@ export default function AdminConfig({ onBack }) {
   async function testAuth() {
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       const settings = JSON.parse(draft);
       const { identity } = await client.admin.testAuth(authHeader, { settings, token: authTestToken });
-      setNotice(`Introspección correcta · userId: ${identity.userId}${identity.email ? ` · email: ${identity.email}` : ''}${identity.name ? ` · name: ${identity.name}` : ''}`);
+      toast.success(`Introspección correcta · userId: ${identity.userId}${identity.email ? ` · email: ${identity.email}` : ''}${identity.name ? ` · name: ${identity.name}` : ''}`);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -156,10 +155,9 @@ export default function AdminConfig({ onBack }) {
     if (!defaultForNewChatsId) return;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await client.admin.setDefaultForNewChats(authHeader, defaultForNewChatsId);
-      setNotice('Perfil predeterminado para nuevos chats guardado.');
+      toast.success('Perfil predeterminado para nuevos chats guardado.');
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -169,12 +167,11 @@ export default function AdminConfig({ onBack }) {
     if (!userId) return;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await client.admin.addRuntimeAdmin(authHeader, userId);
       setNewAdminUserId('');
       setRuntimeAdmins((await client.admin.listRuntimeAdmins(authHeader)).items ?? []);
-      setNotice(`Acceso administrativo concedido a ${userId}.`);
+      toast.success(`Acceso administrativo concedido a ${userId}.`);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -183,11 +180,10 @@ export default function AdminConfig({ onBack }) {
     if (runtimeAdmins.length < 2 || !confirm(`¿Revocar el acceso administrativo de ${userId}?`)) return;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await client.admin.removeRuntimeAdmin(authHeader, userId);
       setRuntimeAdmins((await client.admin.listRuntimeAdmins(authHeader)).items ?? []);
-      setNotice(`Acceso administrativo revocado para ${userId}.`);
+      toast.success(`Acceso administrativo revocado para ${userId}.`);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -195,13 +191,12 @@ export default function AdminConfig({ onBack }) {
   async function saveProfile() {
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       const value = JSON.parse(profileDraft);
       value.config.systemPrompt = systemPromptDraft;
       await client.admin.updateAgentProfile(authHeader, selectedProfileId, value);
       await load();
-      setNotice('Perfil guardado. Se aplicará en los próximos turnos de las conversaciones que lo tengan asignado.');
+      toast.success('Perfil guardado. Se aplicará en los próximos turnos de las conversaciones que lo tengan asignado.');
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -221,7 +216,7 @@ export default function AdminConfig({ onBack }) {
       setProfileDraft(JSON.stringify(editableProfile(created), null, 2));
       setSystemPromptDraft(created.config.systemPrompt);
       setTab('Profiles');
-      setNotice('Perfil creado. Revisá sus datos y guardá los cambios si hace falta.');
+      toast.success('Perfil creado. Revisá sus datos y guardá los cambios si hace falta.');
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -233,7 +228,7 @@ export default function AdminConfig({ onBack }) {
     try {
       await client.admin.archiveAgentProfile(authHeader, selectedProfileId);
       await load();
-      setNotice('Perfil archivado. Las conversaciones existentes conservan su asignación.');
+      toast.success('Perfil archivado. Las conversaciones existentes conservan su asignación.');
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
@@ -266,7 +261,6 @@ export default function AdminConfig({ onBack }) {
       {!busy && loginMode === 'recovery' && (!username || !password) && <p className={styles.loginHint} role="status">Ingresá el usuario y la contraseña de recuperación.</p>}
       {!busy && loginMode === 'bearer' && !token.trim() && <p className={styles.loginHint} role="status">Ingresá el access token para continuar.</p>}
     </section> : <>
-      {Object.keys(config.ai?.providers ?? {}).length === 0 && <p className={`${sharedStyles.notice} ${styles.notice}`} role="status">Instalación nueva: no hay proveedores de IA configurados. Agregá una clave y modelos habilitados en Provider. Después elegí el modelo en el perfil predeterminado.</p>}
       <nav className={styles.tabs} role="tablist" aria-label="Configuración del runtime">
         {TABS.map(({ id, label }) => <button
           key={id}
@@ -330,7 +324,6 @@ export default function AdminConfig({ onBack }) {
         </section>
       </>}
     </>}
-    {notice && <p className={`${sharedStyles.notice} ${styles.notice}`} role="status">{notice}</p>}
     {error && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{error}{error.includes('version conflict') && <button className={sharedStyles.secondaryButton} onClick={load}>Cargar última versión</button>}</div>}
   </main>;
 }
