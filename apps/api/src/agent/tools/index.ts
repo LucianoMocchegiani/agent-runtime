@@ -1,5 +1,6 @@
 import { type Tool } from 'ai';
 import { withFileReferences } from './attachments.js';
+import { buildAttachmentReadTools } from './attachment-read.js';
 import { buildConversationTools } from './conversations.js';
 import type { AgentToolContext } from './context.js';
 import { buildDelegationTools } from './delegations.js';
@@ -28,6 +29,7 @@ export function buildAgentTools(
     ...buildObjectiveTools(context),
     ...buildImageTools(context),
     ...buildFileTools(context),
+    ...buildAttachmentReadTools(context),
     ...(context.delegationEnabled ? buildDelegationTools(context) : {}),
   };
 

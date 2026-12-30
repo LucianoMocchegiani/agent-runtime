@@ -86,6 +86,28 @@ test('prepares prompt, token limits and multimodal messages with applicable pref
   ]);
 });
 
+test('con archivos adjuntos solo inyecta el manifiesto, no el contenido', async () => {
+  const fileData = new Uint8Array([1, 2, 3, 4]);
+  const prepared = await prepareTurnContext({
+    ...common,
+    objective: null,
+    files: [{
+      name: 'CV.docx',
+      mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      data: fileData,
+    }],
+  });
+
+  const userMessage = prepared.messages[0];
+  assert.ok(Array.isArray(userMessage.content));
+  const textPart = userMessage.content[0];
+  assert.ok(textPart.type === 'text');
+  assert.match(textPart.text, /CV\.docx/);
+  assert.match(textPart.text, /attachment_read/);
+  // El texto extraído del docx (basura binaria/XML) no debe aparecer en el prompt.
+  assert.doesNotMatch(textPart.text, /word\/document\.xml/);
+});
+
 test('recovers the database objective even when compacted history only has a summary', async () => {
   const prepared = await prepareTurnContext({
     ...common,
