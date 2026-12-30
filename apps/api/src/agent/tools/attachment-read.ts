@@ -1,5 +1,5 @@
 import { jsonSchema, tool, type Tool } from 'ai';
-import { extractFileText, extractDocxStyle, extractDocxStyleList, formatDocxStyleList, FILE_MEDIA_TYPES } from '../../files/office.js';
+import { extractFileText, extractDocxStyle, extractDocxStyleList, FILE_MEDIA_TYPES } from '../../files/office.js';
 import type { AgentToolContext } from './context.js';
 
 /** Construye la herramienta que lee on demand el texto de un adjunto del turno actual. */
