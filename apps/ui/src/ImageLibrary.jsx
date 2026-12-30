@@ -4,6 +4,7 @@ import useCursorPagination from './useCursorPagination.js';
 import sharedStyles from './admin-memory.module.css';
 import styles from './ImageLibrary.module.css';
 import { imageFileName } from './ToolMessages.jsx';
+import EmptyState from './components/ui/EmptyState.jsx';
 
 export default function ImageLibrary({ onBack, onOpenConversation, onUseImage }) {
   const [reloadKey, setReloadKey] = useState(0);
@@ -39,7 +40,12 @@ export default function ImageLibrary({ onBack, onOpenConversation, onUseImage })
 
       {loadState === 'loading' && <p className={styles.state} role="status">Cargando imágenes…</p>}
       {loadState === 'error' && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{loadError}<button type="button" className={sharedStyles.secondaryButton} onClick={() => setReloadKey(key => key + 1)}>Reintentar</button></div>}
-      {loadState === 'ready' && items.length === 0 && <p className={styles.state}>Todavía no hay imágenes generadas.</p>}
+      {loadState === 'ready' && items.length === 0 && (
+        <EmptyState
+          title="Todavía no hay imágenes generadas"
+          hint="Pedile al agente que genere una imagen y va a aparecer acá."
+        />
+      )}
 
       {loadState === 'ready' && items.length > 0 && (
         <ul className={styles.grid}>
