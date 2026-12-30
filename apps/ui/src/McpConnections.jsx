@@ -3,12 +3,16 @@ import client from './client.js';
 import sharedStyles from './admin-memory.module.css';
 import styles from './McpConnections.module.css';
 import { useToast } from './components/ui/ToastProvider.jsx';
+import Grid from './components/ui/Grid.jsx';
+import EmptyState from './components/ui/EmptyState.jsx';
+import ConfirmDialog from './components/ui/ConfirmDialog.jsx';
 
 export default function McpConnections({ onBack }) {
   const [connections, setConnections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busyName, setBusyName] = useState('');
   const [error, setError] = useState('');
+  const [pendingDisconnect, setPendingDisconnect] = useState(null);
   const toast = useToast();
 
   const refresh = useCallback(async () => {
@@ -39,6 +43,7 @@ export default function McpConnections({ onBack }) {
 
   async function disconnect(name) {
     setBusyName(name);
+    setPendingDisconnect(null);
     try {
       await client.mcpConnections.disconnect(name);
       toast.success(`${name} quedó desconectado de Runtime.`);
@@ -60,13 +65,14 @@ export default function McpConnections({ onBack }) {
 
       {error && <div className={`${sharedStyles.error} ${styles.error}`} role="alert">{error}</div>}
       {loading ? <p className={styles.state} role="status">Consultando conexiones…</p> : connections.length === 0 ? (
-        <section className={`${sharedStyles.surface} ${styles.card}`}>
-          <h2>No hay conexiones OAuth configuradas</h2>
-          <p>Configurá OAuth dentro de la entrada del servidor en Administración → Runtime → MCP.</p>
-        </section>
+        <EmptyState
+          title="No hay conexiones OAuth configuradas"
+          hint="Configurá OAuth dentro de la entrada del servidor en Administración → Runtime → MCP."
+        />
       ) : (
-        <div className={styles.connections}>
-          {connections.map(connection => (
+        <Grid
+          items={connections}
+          renderCard={connection => (
             <section className={`${sharedStyles.surface} ${styles.card}`} key={connection.name} aria-busy={busyName === connection.name}>
               <div>
                 <h2>{connection.name}</h2>
@@ -76,14 +82,26 @@ export default function McpConnections({ onBack }) {
               </div>
               <div className={styles.cardActions}>
                 {connection.connected
-                  ? <button type="button" className={sharedStyles.secondaryButton} onClick={() => disconnect(connection.name)} disabled={Boolean(busyName)}>Desconectar</button>
+                  ? <button type="button" className={sharedStyles.secondaryButton} onClick={() => setPendingDisconnect(connection.name)} disabled={Boolean(busyName)}>Desconectar</button>
                   : <button type="button" className={sharedStyles.primaryButton} onClick={() => connect(connection.name)} disabled={Boolean(busyName)}>Conectar</button>}
               </div>
             </section>
-          ))}
-        </div>
+          )}
+        />
       )}
       {!loading && connections.length > 0 && <p className={styles.footnote}>Desconectar elimina las credenciales guardadas en Runtime; la revocación del grant depende del proveedor OAuth.</p>}
+
+      {pendingDisconnect && (
+        <ConfirmDialog
+          title={`Desconectar ${pendingDisconnect}`}
+          message="Se eliminan las credenciales guardadas en Runtime. Para volver a usar el servidor vas a tener que conectar de nuevo. La revocación del grant depende del proveedor OAuth."
+          confirmLabel="Desconectar"
+          danger
+          busy={Boolean(busyName)}
+          onConfirm={() => disconnect(pendingDisconnect)}
+          onCancel={() => setPendingDisconnect(null)}
+        />
+      )}
     </main>
   );
 }
