@@ -7,7 +7,7 @@
 .card h2 { margin: 0; font-size: 16px; }
 .cardTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .meta { margin: 2px 0 0; color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
-.actions { display: con flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .iconActions { display: inline-flex; gap: 6px; }
 .iconAction { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; color: var(--text-muted); background: transparent; border: 1px solid var(--border-input); border-radius: var(--radius-sm); cursor: pointer; }
 .iconAction:hover { color: var(--text); border-color: var(--accent); }
