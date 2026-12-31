@@ -101,7 +101,9 @@ export default function useChatTurn({
 
   /** Reenganche idempotente al log de un turno en curso de esta conversación. */
   function attachActiveTurn() {
-    if (attachedRef.current || !conversationIdRef.current) return;
+    // Si ya hay un turno siendo streameado (el propio), no reengancharse: crearía
+    // un segundo consumidor del mismo stream y pisaría el AbortController del envío.
+    if (attachedRef.current || turnIdRef.current || !conversationIdRef.current) return;
     if (DELEGATION_ACTIVE_STATUSES.has(delegationStatusRef.current)) return;
     attachedRef.current = true;
     const forConversation = conversationIdRef.current;
